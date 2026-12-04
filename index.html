@@ -103,7 +103,16 @@ function favoriler() {
 }
 function favKaydet(s) { try { localStorage.setItem("fav", JSON.stringify([...s])); } catch {} }
 const tl = v => v == null ? "–" : v.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " TL";
-const kucult = s => (s || "").toLocaleLowerCase("tr-TR");
+const kucult = s => (s || "").toLocaleLowerCase("tr-TR")
+  .replace(/[ıİ]/g, "i").replace(/ş/g, "s").replace(/ğ/g, "g").replace(/ü/g, "u").replace(/ö/g, "o").replace(/ç/g, "c")
+  .replace(/[^a-z0-9&]+/g, " ");
+// Her kelime ürün adında/markasında geçmeli; "roll on", "roll-on" ve "rollon" aynı sayılır
+function eslesir(u, q) {
+  if (!q) return true;
+  const metin = kucult(u.ad + " " + u.marka + " " + u.kat);
+  const bitisik = metin.replace(/ /g, "");
+  return q.split(" ").filter(Boolean).every(k => bitisik.includes(k)) || bitisik.includes(q.replace(/ /g, ""));
+}
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 async function yukle() {
@@ -140,7 +149,7 @@ function filtrele() {
   const fav = favoriler();
   return URUNLER.filter(u => {
     if (kat && u.ust !== kat) return false;
-    if (q && !kucult(u.ad + " " + u.marka).includes(q)) return false;
+    if (!eslesir(u, q)) return false;
     if (sekme === "gercek") return u.durum === "gercek";
     if (sekme === "sisirilmis") return u.durum === "sisirilmis";
     if (sekme === "fav") return fav.has(u.id);
@@ -160,7 +169,7 @@ function ciz() {
   const base = URUNLER.filter(u => {
     const kat = document.getElementById("kategori").value;
     const q = kucult(document.getElementById("ara").value.trim());
-    return (!kat || u.ust === kat) && (!q || kucult(u.ad + " " + u.marka).includes(q));
+    return (!kat || u.ust === kat) && eslesir(u, q);
   });
   const say = { tumu: base.length, gercek: base.filter(u => u.durum === "gercek").length,
     sisirilmis: base.filter(u => u.durum === "sisirilmis").length, fav: base.filter(u => fav.has(u.id)).length };
