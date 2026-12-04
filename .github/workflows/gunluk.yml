@@ -1,0 +1,39 @@
+name: Günlük fiyat toplama
+
+# Her gün 09:17 (İstanbul) = 06:17 UTC. Actions sekmesinden "Run workflow" ile elle de çalışır.
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fiyat-toplama
+  cancel-in-progress: false
+
+jobs:
+  topla:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install -r requirements.txt
+
+      - name: Fiyatları topla
+        run: python topla.py
+
+      - name: Veriyi kaydet
+        run: |
+          git config user.name "gratis-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add data
+          git commit -q -m "Fiyatlar $(date +%F)" || echo "değişiklik yok"
+          git pull --rebase -q
+          git push

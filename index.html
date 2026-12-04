@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gratis Fiyat Takibi</title>
+<style>
+  :root {
+    --bg: #f6f5f8; --kart: #fff; --yazi: #1d1a22; --soluk: #6b6575; --cizgi: #e4e1e8;
+    --mor: #5b2a86; --yesil: #1f7a4d; --yesil-a: #e3f3ea; --kirmizi: #b3261e; --kirmizi-a: #fbe7e5;
+    --gri-a: #eeecf1; --sari-a: #fff6d6;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--yazi); }
+  header { background: var(--mor); color: #fff; padding: 14px 16px; }
+  header h1 { margin: 0; font-size: 19px; }
+  header .alt { font-size: 12.5px; opacity: .85; margin-top: 3px; }
+  main { max-width: 1100px; margin: 0 auto; padding: 12px; }
+  .uyari { background: var(--yesil-a); border: 1px solid #b9e0c9; border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; font-size: 14px; }
+  .uyari b { color: var(--yesil); }
+  .uyari a { color: var(--yesil); cursor: pointer; text-decoration: underline; }
+  .bilgi { background: var(--sari-a); border: 1px solid #efd98b; border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; font-size: 13.5px; }
+  .araclar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .araclar input, .araclar select { padding: 9px 11px; border: 1px solid var(--cizgi); border-radius: 8px; font-size: 15px; background: #fff; }
+  .araclar input { flex: 1 1 240px; }
+  .sekmeler { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+  .sekme { border: 1px solid var(--cizgi); background: #fff; border-radius: 999px; padding: 7px 13px; font-size: 14px; cursor: pointer; }
+  .sekme.aktif { background: var(--mor); color: #fff; border-color: var(--mor); }
+  .sekme .say { opacity: .7; margin-left: 4px; }
+  .liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+  .urun { background: var(--kart); border: 1px solid var(--cizgi); border-radius: 12px; padding: 10px; display: flex; gap: 10px; cursor: pointer; position: relative; }
+  .urun:hover { border-color: #c8bfd4; }
+  .urun img { width: 64px; height: 64px; object-fit: contain; flex: none; background: #fafafa; border-radius: 8px; }
+  .urun .ad { font-size: 13.5px; line-height: 1.3; max-height: 3.9em; overflow: hidden; padding-right: 22px; }
+  .urun .marka { font-size: 12px; color: var(--soluk); }
+  .urun .fiyat { font-weight: 700; margin-top: 4px; }
+  .urun .fiyat s { font-weight: 400; color: var(--soluk); font-size: 12.5px; margin-left: 4px; }
+  .rozet { display: inline-block; font-size: 11.5px; padding: 2px 7px; border-radius: 999px; margin-top: 4px; }
+  .r-gercek { background: var(--yesil-a); color: var(--yesil); }
+  .r-sisirilmis { background: var(--kirmizi-a); color: var(--kirmizi); }
+  .r-normal, .r-yeni, .r-satista_degil { background: var(--gri-a); color: var(--soluk); }
+  .yildiz { position: absolute; top: 6px; right: 8px; font-size: 20px; color: #c9c2d3; background: none; border: 0; cursor: pointer; padding: 0; line-height: 1; }
+  .yildiz.on { color: #e3a008; }
+  .daha { display: block; margin: 14px auto; padding: 10px 18px; border-radius: 8px; border: 1px solid var(--cizgi); background: #fff; cursor: pointer; font-size: 14px; }
+  .bos { color: var(--soluk); padding: 30px 0; text-align: center; }
+  /* Detay */
+  .perde { position: fixed; inset: 0; background: rgba(20,10,30,.45); display: none; align-items: flex-start; justify-content: center; overflow-y: auto; padding: 20px 10px; z-index: 10; }
+  .perde.acik { display: flex; }
+  .detay { background: #fff; border-radius: 14px; max-width: 760px; width: 100%; padding: 16px; position: relative; }
+  .kapat { position: absolute; top: 8px; right: 12px; font-size: 26px; border: 0; background: none; cursor: pointer; color: var(--soluk); }
+  .detay-ust { display: flex; gap: 12px; padding-right: 30px; }
+  .detay-ust img { width: 90px; height: 90px; object-fit: contain; flex: none; }
+  .detay h2 { font-size: 17px; margin: 0 0 4px; }
+  .fiyatlar { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; color: var(--soluk); margin-top: 6px; }
+  .fiyatlar b { color: var(--yazi); font-size: 16px; display: block; }
+  .karar { border-radius: 10px; padding: 10px 12px; margin: 12px 0; font-size: 14px; }
+  .aralik { display: flex; gap: 6px; margin-bottom: 6px; }
+  .aralik button { border: 1px solid var(--cizgi); background: #fff; border-radius: 7px; padding: 5px 10px; cursor: pointer; font-size: 13px; }
+  .aralik button.aktif { background: var(--mor); color: #fff; border-color: var(--mor); }
+  svg text { font-family: inherit; }
+  .lejant { display: flex; gap: 14px; font-size: 12.5px; color: var(--soluk); flex-wrap: wrap; margin-top: 4px; }
+  .lejant i { display: inline-block; width: 14px; height: 3px; vertical-align: middle; margin-right: 4px; }
+  .eylemler { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  .btn { border: 1px solid var(--cizgi); background: #fff; border-radius: 8px; padding: 9px 13px; font-size: 14px; cursor: pointer; text-decoration: none; color: var(--yazi); }
+  .btn.ana { background: var(--mor); color: #fff; border-color: var(--mor); }
+  .kucuk { font-size: 12.5px; color: var(--soluk); margin-top: 8px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Gratis Fiyat Takibi</h1>
+  <div class="alt" id="altbaslik">Yükleniyor…</div>
+</header>
+<main>
+  <div id="favUyari"></div>
+  <div class="bilgi" id="birikiyor" hidden></div>
+  <div class="araclar">
+    <input id="ara" type="search" placeholder="Ürün veya marka ara…" autocomplete="off">
+    <select id="kategori"><option value="">Tüm kategoriler</option></select>
+  </div>
+  <div class="sekmeler" id="sekmeler"></div>
+  <div class="liste" id="liste"></div>
+  <button class="daha" id="daha" hidden>Daha fazla göster</button>
+</main>
+
+<div class="perde" id="perde">
+  <div class="detay" id="detay"></div>
+</div>
+
+<script>
+const REPO = "BoranZZ/gratis-fiyat";
+const DURUM = {
+  gercek: ["Gerçek indirim", "r-gercek"],
+  sisirilmis: ["Şişirilmiş indirim", "r-sisirilmis"],
+  normal: ["İndirim yok", "r-normal"],
+  yeni: ["Veri birikiyor", "r-yeni"],
+  satista_degil: ["Satışta değil", "r-satista_degil"],
+};
+let URUNLER = [], META = {}, sekme = "tumu", gosterilen = 60, telefonFav = new Set();
+
+function favoriler() {
+  try { return new Set(JSON.parse(localStorage.getItem("fav") || "[]")); } catch { return new Set(); }
+}
+function favKaydet(s) { try { localStorage.setItem("fav", JSON.stringify([...s])); } catch {} }
+const tl = v => v == null ? "–" : v.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " TL";
+const kucult = s => (s || "").toLocaleLowerCase("tr-TR");
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+async function yukle() {
+  const r = await fetch("data/index.json", { cache: "no-cache" });
+  if (!r.ok) { document.getElementById("altbaslik").textContent = "Henüz veri yok — ilk toplama bekleniyor."; return; }
+  const j = await r.json();
+  URUNLER = j.urunler; META = j.meta;
+  const t = new Date(META.saat);
+  document.getElementById("altbaslik").textContent =
+    `${META.urun_sayisi.toLocaleString("tr-TR")} ürün · son güncelleme ${t.toLocaleString("tr-TR", { dateStyle: "medium", timeStyle: "short" })}`;
+  const katlar = [...new Set(URUNLER.map(u => u.ust).filter(Boolean))].sort((a, b) => a.localeCompare(b, "tr"));
+  document.getElementById("kategori").innerHTML += katlar.map(k => `<option>${esc(k)}</option>`).join("");
+  const maxGun = Math.max(0, ...URUNLER.map(u => u.veri_gun || 0));
+  if (maxGun < 10) {
+    const b = document.getElementById("birikiyor");
+    b.hidden = false;
+    b.textContent = `Takip ${maxGun + 1}. gününde. Gerçek/şişirilmiş indirim kararı için her ürünün en az 10 günlük geçmişi gerekiyor; o zamana kadar çoğu ürün "Veri birikiyor" görünür.`;
+  }
+  telefonFavleriniAl();
+  ciz();
+  hashAc();
+}
+
+async function telefonFavleriniAl() {
+  try {
+    const r = await fetch(`https://api.github.com/repos/${REPO}/contents/favoriler`);
+    if (r.ok) telefonFav = new Set((await r.json()).map(f => f.name.replace(/\.txt$/, "")));
+  } catch {}
+}
+
+function filtrele() {
+  const q = kucult(document.getElementById("ara").value.trim());
+  const kat = document.getElementById("kategori").value;
+  const fav = favoriler();
+  return URUNLER.filter(u => {
+    if (kat && u.ust !== kat) return false;
+    if (q && !kucult(u.ad + " " + u.marka).includes(q)) return false;
+    if (sekme === "gercek") return u.durum === "gercek";
+    if (sekme === "sisirilmis") return u.durum === "sisirilmis";
+    if (sekme === "fav") return fav.has(u.id);
+    return true;
+  });
+}
+
+function ciz() {
+  const fav = favoriler();
+  // Uygulama içi bildirim: favorilerden gerçek indirimde olanlar
+  const firsat = URUNLER.filter(u => fav.has(u.id) && u.durum === "gercek");
+  document.getElementById("favUyari").innerHTML = firsat.length
+    ? `<div class="uyari"><b>🔔 Favorilerinden ${firsat.length} ürün gerçek indirimde:</b> ` +
+      firsat.map(u => `<a data-id="${u.id}">${esc(u.ad)}</a> (%${Math.round(u.gercek_oran * 100)})`).join(", ") + `</div>`
+    : "";
+
+  const base = URUNLER.filter(u => {
+    const kat = document.getElementById("kategori").value;
+    const q = kucult(document.getElementById("ara").value.trim());
+    return (!kat || u.ust === kat) && (!q || kucult(u.ad + " " + u.marka).includes(q));
+  });
+  const say = { tumu: base.length, gercek: base.filter(u => u.durum === "gercek").length,
+    sisirilmis: base.filter(u => u.durum === "sisirilmis").length, fav: base.filter(u => fav.has(u.id)).length };
+  const ad = { tumu: "Tümü", gercek: "Gerçek indirim", sisirilmis: "Şişirilmiş indirim", fav: "★ Favorilerim" };
+  document.getElementById("sekmeler").innerHTML = Object.keys(ad).map(k =>
+    `<button class="sekme ${k === sekme ? "aktif" : ""}" data-sekme="${k}">${ad[k]}<span class="say">${say[k].toLocaleString("tr-TR")}</span></button>`).join("");
+
+  let liste = filtrele();
+  if (sekme === "gercek") liste.sort((a, b) => b.gercek_oran - a.gercek_oran);
+  else if (sekme === "sisirilmis") liste.sort((a, b) => (b.oran || 0) - (a.oran || 0));
+  const parca = liste.slice(0, gosterilen);
+  document.getElementById("liste").innerHTML = parca.length ? parca.map(u => kartHtml(u, fav)).join("")
+    : `<div class="bos">${sekme === "fav" ? "Henüz favori yok. Bir ürünün yıldızına dokunarak ekleyebilirsin." : "Sonuç yok."}</div>`;
+  document.getElementById("daha").hidden = liste.length <= gosterilen;
+}
+
+function kartHtml(u, fav) {
+  const [d, sinif] = DURUM[u.durum] || DURUM.normal;
+  const ek = u.durum === "gercek" ? ` %${Math.round(u.gercek_oran * 100)}` : (u.durum === "sisirilmis" && u.oran ? ` (site: %${u.oran})` : "");
+  const ustu = u.normal > u.kart ? `<s>${tl(u.normal)}</s>` : "";
+  return `<div class="urun" data-id="${u.id}">
+    <img loading="lazy" src="${esc(u.resim)}" alt="">
+    <div>
+      <div class="marka">${esc(u.marka)}</div>
+      <div class="ad">${esc(u.ad)}</div>
+      <div class="fiyat">${tl(u.kart)}${ustu}</div>
+      <span class="rozet ${sinif}">${d}${ek}</span>
+    </div>
+    <button class="yildiz ${fav.has(u.id) ? "on" : ""}" data-yildiz="${u.id}" title="Favori">★</button>
+  </div>`;
+}
+
+function yildizla(id) {
+  const fav = favoriler();
+  fav.has(id) ? fav.delete(id) : fav.add(id);
+  favKaydet(fav);
+  ciz();
+  if (document.getElementById("perde").classList.contains("acik")) detayAc(id);
+}
+
+/* ---------- Detay ve grafik ---------- */
+let aralikGun = 30;
+async function detayAc(id) {
+  const u = URUNLER.find(x => x.id === id);
+  if (!u) return;
+  history.replaceState(null, "", "#u=" + id);
+  const fav = favoriler();
+  const [d, sinif] = DURUM[u.durum] || DURUM.normal;
+  const telefon = telefonFav.has(id);
+  const el = document.getElementById("detay");
+  el.innerHTML = `<button class="kapat" id="kapat" aria-label="Kapat">×</button>
+    <div class="detay-ust"><img src="${esc(u.resim)}" alt="">
+      <div><div class="marka" style="color:var(--soluk);font-size:13px">${esc(u.marka)} · ${esc(u.kat)}</div>
+      <h2>${esc(u.ad)}</h2>
+      <div class="fiyatlar">
+        <span>Gratis Kart ile<b>${tl(u.kart)}</b></span>
+        <span>Kartsız<b>${tl(u.normal)}</b></span>
+        <span>Gold & Platinum<b>${tl(u.gold)}</b></span>
+        ${u.oran ? `<span>Sitenin dediği indirim<b>%${u.oran}</b></span>` : ""}
+      </div></div></div>
+    <div class="karar ${sinif}"><b>${d}.</b> ${esc(u.aciklama.replace(/^[^:]+:\s*/, ""))}</div>
+    <div class="aralik">${[30, 90, 365].map(g => `<button data-aralik="${g}" class="${g === aralikGun ? "aktif" : ""}">${g === 365 ? "1 yıl" : g + " gün"}</button>`).join("")}</div>
+    <div id="grafik">Grafik yükleniyor…</div>
+    <div class="lejant"><span><i style="background:#5b2a86"></i>Gratis Kart fiyatı</span><span><i style="background:#b6afc0"></i>Kartsız fiyat</span><span><i style="border-top:2px dashed #1f7a4d;height:0"></i>İndirim öncesi 30 günün en düşüğü</span></div>
+    <div class="eylemler">
+      <button class="btn ${fav.has(id) ? "" : "ana"}" data-yildiz="${id}">${fav.has(id) ? "★ Favorilerden çıkar" : "☆ Favorilere ekle"}</button>
+      ${fav.has(id) ? (telefon
+        ? `<a class="btn" target="_blank" href="https://github.com/${REPO}/delete/main/favoriler/${id}.txt">📵 Telefon bildirimini kapat</a>`
+        : `<a class="btn ana" target="_blank" href="https://github.com/${REPO}/new/main?filename=favoriler/${id}.txt&value=${encodeURIComponent(u.ad)}">📱 Telefon bildirimini aç</a>`) : ""}
+      <a class="btn" target="_blank" rel="noopener" href="${esc(u.link)}">Gratis'te aç ↗</a>
+    </div>
+    ${fav.has(id) ? `<div class="kucuk">${telefon ? "Bu ürün için telefon bildirimi açık." : "Telefon bildirimi için açılan GitHub sayfasında yeşil <b>Commit changes</b> düğmesine basman yeterli."} Uygulama içi bildirim her zaman açık.</div>` : ""}`;
+  document.getElementById("perde").classList.add("acik");
+  try {
+    const r = await fetch(`data/urunler/${id}.json`, { cache: "no-cache" });
+    const k = await r.json();
+    grafikCiz(k.h, u);
+  } catch { document.getElementById("grafik").textContent = "Geçmiş yüklenemedi."; }
+}
+
+function grafikCiz(h, u) {
+  const gun = s => new Date(s + "T12:00:00");
+  const son = gun(META.tarih);
+  const bas = new Date(son); bas.setDate(bas.getDate() - aralikGun + 1);
+  // Günlük seriye aç
+  const noktalar = [];
+  let i = 0;
+  for (let g = new Date(gun(h[0][0])); g <= son; g.setDate(g.getDate() + 1)) {
+    while (i + 1 < h.length && gun(h[i + 1][0]) <= g) i++;
+    if (g >= bas) noktalar.push({ t: new Date(g), normal: h[i][1], kart: h[i][2] });
+  }
+  if (!noktalar.length) { document.getElementById("grafik").textContent = "Bu aralıkta veri yok."; return; }
+  const W = Math.max(330, Math.min(720, document.getElementById("grafik").clientWidth || 720)), H = W < 500 ? 240 : 260, sol = 52, sag = 10, ust = 14, alt = 30;
+  const t0 = Math.min(bas.getTime(), noktalar[0].t.getTime()), t1 = son.getTime();
+  const degerler = noktalar.flatMap(n => [n.kart, n.normal]).concat(u.min30 ?? []);
+  let lo = Math.min(...degerler), hi = Math.max(...degerler);
+  if (hi === lo) { hi += 1; lo = Math.max(0, lo - 1); }
+  const pad = (hi - lo) * 0.12; lo = Math.max(0, lo - pad); hi += pad;
+  const x = t => sol + (t1 === t0 ? 0.5 : (t - t0) / (t1 - t0)) * (W - sol - sag);
+  const y = v => ust + (1 - (v - lo) / (hi - lo)) * (H - ust - alt);
+  const yol = key => noktalar.map((n, k) => {
+    const px = x(n.t.getTime()), py = y(n[key]);
+    if (k === 0) return `M${px},${py}`;
+    return `H${px}V${py}`;
+  }).join("") + `H${x(t1) + (noktalar.length === 1 ? 6 : 0)}`;
+  const adim = (hi - lo) / 4;
+  const ticks = [0, 1, 2, 3, 4].map(k => lo + adim * k);
+  const fmt = d => d.toLocaleDateString("tr-TR", { day: "2-digit", month: "2-digit" });
+  const xt = [noktalar[0].t, noktalar[Math.floor(noktalar.length / 2)].t, noktalar[noktalar.length - 1].t];
+  const minNokta = noktalar.reduce((a, n) => n.kart < a.kart ? n : a);
+  let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Fiyat geçmişi">`;
+  ticks.forEach(v => { svg += `<line x1="${sol}" x2="${W - sag}" y1="${y(v)}" y2="${y(v)}" stroke="#eceaf0"/><text x="${sol - 6}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="#6b6575">${v.toLocaleString("tr-TR", { maximumFractionDigits: v < 100 ? 1 : 0 })}</text>`; });
+  xt.forEach(t => { svg += `<text x="${x(t.getTime())}" y="${H - 8}" text-anchor="middle" font-size="11" fill="#6b6575">${fmt(t)}</text>`; });
+  if (u.min30 != null && u.durum !== "yeni") svg += `<line x1="${sol}" x2="${W - sag}" y1="${y(u.min30)}" y2="${y(u.min30)}" stroke="#1f7a4d" stroke-dasharray="5 4"/>`;
+  svg += `<path d="${yol("normal")}" fill="none" stroke="#b6afc0" stroke-width="2"/>`;
+  svg += `<path d="${yol("kart")}" fill="none" stroke="#5b2a86" stroke-width="2.5"/>`;
+  noktalar.forEach(n => { svg += `<circle cx="${x(n.t.getTime())}" cy="${y(n.kart)}" r="7" fill="transparent"><title>${fmt(n.t)}: ${tl(n.kart)} (kartsız ${tl(n.normal)})</title></circle>`; });
+  const sonN = noktalar[noktalar.length - 1];
+  svg += `<circle cx="${x(sonN.t.getTime())}" cy="${y(sonN.kart)}" r="4" fill="#5b2a86"/>`;
+  svg += `<text x="${x(sonN.t.getTime()) - 6}" y="${y(sonN.kart) - 9}" text-anchor="end" font-size="12" font-weight="600" fill="#1d1a22">Bugün ${tl(sonN.kart)}</text>`;
+  if (minNokta.kart < sonN.kart) svg += `<text x="${x(minNokta.t.getTime())}" y="${y(minNokta.kart) + 18}" text-anchor="middle" font-size="11.5" fill="#1d1a22">En düşük ${tl(minNokta.kart)}</text>`;
+  svg += `</svg>`;
+  document.getElementById("grafik").innerHTML = svg +
+    (noktalar.length < 3 ? `<div class="kucuk">Takip yeni başladı; grafik her gün bir nokta uzayacak.</div>` : "");
+  document.querySelectorAll("[data-aralik]").forEach(b => b.onclick = () => { aralikGun = +b.dataset.aralik; detayAc(u.id); });
+}
+
+function kapat() {
+  document.getElementById("perde").classList.remove("acik");
+  history.replaceState(null, "", location.pathname);
+}
+function hashAc() {
+  const m = location.hash.match(/u=(\d+)/);
+  if (m) detayAc(m[1]);
+}
+
+document.addEventListener("click", e => {
+  const y = e.target.closest("[data-yildiz]");
+  if (y) { e.stopPropagation(); yildizla(y.dataset.yildiz); return; }
+  const s = e.target.closest("[data-sekme]");
+  if (s) { sekme = s.dataset.sekme; gosterilen = 60; ciz(); return; }
+  if (e.target.id === "kapat" || e.target.id === "perde") { kapat(); return; }
+  const a = e.target.closest(".uyari a[data-id], .urun[data-id]");
+  if (a) detayAc(a.dataset.id);
+});
+document.getElementById("ara").addEventListener("input", () => { gosterilen = 60; ciz(); });
+document.getElementById("kategori").addEventListener("change", () => { gosterilen = 60; ciz(); });
+document.getElementById("daha").addEventListener("click", () => { gosterilen += 60; ciz(); });
+window.addEventListener("hashchange", hashAc);
+document.addEventListener("keydown", e => { if (e.key === "Escape") kapat(); });
+yukle();
+</script>
+</body>
+</html>
