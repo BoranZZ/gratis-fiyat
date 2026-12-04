@@ -109,7 +109,7 @@ const kucult = s => (s || "").toLocaleLowerCase("tr-TR")
 // Her kelime ürün adında/markasında geçmeli; "roll on", "roll-on" ve "rollon" aynı sayılır
 function eslesir(u, q) {
   if (!q) return true;
-  const metin = kucult(u.ad + " " + u.marka + " " + u.kat);
+  const metin = kucult(u.ad + " " + u.marka);
   const bitisik = metin.replace(/ /g, "");
   return q.split(" ").filter(Boolean).every(k => bitisik.includes(k)) || bitisik.includes(q.replace(/ /g, ""));
 }
