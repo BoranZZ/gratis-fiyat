@@ -200,7 +200,16 @@ def main():
 
 
 def bildirimleri_gonder(liste):
-    favoriler = {p.stem for p in FAVORILER.glob("*.txt")}
+    # favoriler/<id>.txt: ilk satır ürün adı; "hedef: 120" satırı varsa hedef fiyat
+    favoriler, hedef = set(), {}
+    for p in FAVORILER.glob("*.txt"):
+        favoriler.add(p.stem)
+        m = re.search(r"hedef\s*[:=]\s*([\d.,]+)", p.read_text(encoding="utf-8", errors="ignore"), re.I)
+        if m:
+            try:
+                hedef[p.stem] = float(m.group(1).replace(",", "."))
+            except ValueError:
+                pass
     if not favoriler:
         return
     durum_yolu = VERI / "bildirimler.json"
@@ -214,6 +223,17 @@ def bildirimleri_gonder(liste):
         fiyat = x["gold"] if gold else x["kart"]
         ref = x.get("g_min30") if gold else x["min30"]
         tur = "Gold & Platinum" if gold else "Gratis Kart"
+        h = hedef.get(x["id"])
+        if h is not None and fiyat and fiyat <= h:
+            anahtar = f"hedef:{x['id']}"
+            if gonderilen.get(anahtar) != fiyat:
+                ntfy_gonder(f"Hedef fiyata indi: {x['ad'][:80]}",
+                            f"{tur}: {_tl(fiyat)} TL (hedefin {_tl(h)} TL).",
+                            f"{AYAR['site_adresi']}#u={x['id']}")
+                gonderilen[anahtar] = fiyat
+                print("Hedef bildirimi:", x["ad"])
+        elif h is not None:
+            gonderilen.pop(f"hedef:{x['id']}", None)
         if durum == "gercek" and oran >= AYAR["bildirim_esigi"]:
             if gonderilen.get(x["id"]) == fiyat:
                 continue

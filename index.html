@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Gratis Fiyat Takibi</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#5b2a86">
+<link rel="icon" href="ikon-192.png">
+<link rel="apple-touch-icon" href="ikon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Gratis Fiyat">
 <style>
   :root {
     --bg: #f6f5f8; --kart: #fff; --yazi: #1d1a22; --soluk: #6b6575; --cizgi: #e4e1e8;
@@ -87,14 +93,32 @@
   .btn { border: 1px solid var(--cizgi); background: #fff; border-radius: 8px; padding: 9px 13px; font-size: 14px; cursor: pointer; text-decoration: none; color: var(--yazi); }
   .btn.ana { background: var(--mor); color: #fff; border-color: var(--mor); }
   .kucuk { font-size: 12.5px; color: var(--soluk); margin-top: 8px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .ust-dugmeler { display: flex; gap: 6px; flex-wrap: wrap; }
+  .ust-dugmeler button { background: rgba(255,255,255,.14); color: #fff; border: 1px solid rgba(255,255,255,.35); border-radius: 8px; padding: 7px 11px; font-size: 13.5px; cursor: pointer; }
+  .satir.hedef b { color: #1d4ed8; }
+  .satir.hedef.ulasti b { color: var(--yesil); }
+  .urun.hedefte { outline: 2px solid var(--yesil); }
+  .hedef-kutu { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 12px; font-size: 14px; }
+  .hedef-kutu input { width: 120px; padding: 8px 10px; border: 1px solid var(--cizgi); border-radius: 8px; font-size: 15px; }
+  .pano { background: #fff; border: 1px solid var(--cizgi); border-radius: 10px; padding: 12px; margin-bottom: 12px; font-size: 14px; }
+  .pano .eylemler { margin-top: 8px; }
+  .pano input { width: 100%; padding: 8px; border: 1px solid var(--cizgi); border-radius: 8px; font-size: 13px; margin-top: 6px; }
 </style>
 </head>
 <body>
 <header>
-  <h1>Gratis Fiyat Takibi</h1>
-  <div class="alt" id="altbaslik">Yükleniyor…</div>
+  <div>
+    <h1>Gratis Fiyat Takibi</h1>
+    <div class="alt" id="altbaslik">Yükleniyor…</div>
+  </div>
+  <div class="ust-dugmeler">
+    <button id="paylasBtn" title="Listelerini başka cihaza veya arkadaşına aktar">🔗 Listelerimi aktar</button>
+    <button id="kurBtn" title="Telefonda uygulama gibi açılsın">📲 Ana ekrana ekle</button>
+  </div>
 </header>
 <main>
+  <div id="pano"></div>
   <div id="favUyari"></div>
   <div class="bilgi" id="birikiyor" hidden></div>
   <div class="araclar">
@@ -103,6 +127,14 @@
     <select id="tur" title="Kararlar ve en düşük fiyat hangi fiyata göre hesaplansın">
       <option value="gold">Fiyatım: Gold & Platinum</option>
       <option value="kart">Fiyatım: Gratis Kart</option>
+    </select>
+    <select id="sirala" title="Sıralama">
+      <option value="oneri">Sırala: Önerilen</option>
+      <option value="indirim">En büyük gerçek indirim</option>
+      <option value="dibe">2 ayın en düşüğüne en yakın</option>
+      <option value="ucuz">En ucuz</option>
+      <option value="pahali">En pahalı</option>
+      <option value="ad">Ada göre (A-Z)</option>
     </select>
   </div>
   <div class="sekmeler" id="sekmeler"></div>
@@ -144,6 +176,9 @@ function liste(ad) {
 function listeKaydet(ad, s) { try { localStorage.setItem(ad, JSON.stringify([...s])); } catch {} }
 const favoriler = () => liste("fav");
 const sikAldiklarim = () => liste("sik");
+function hedefler() { try { return JSON.parse(localStorage.getItem("hedef") || "{}"); } catch { return {}; } }
+function hedefKaydet(h) { try { localStorage.setItem("hedef", JSON.stringify(h)); } catch {} }
+const hedefte = u => { const h = hedefler()[u.id]; return h != null && V(u).fiyat <= h; };
 const takipteMi = id => favoriler().has(id) || sikAldiklarim().has(id);
 const SEPET = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 18c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zM1 2v2h2l3.6 7.6-1.35 2.45c-.16.28-.25.61-.25.95 0 1.1.9 2 2 2h12v-2H7.42a.25.25 0 0 1-.22-.37L8.1 13h7.45c.75 0 1.41-.41 1.75-1.03l3.58-6.49A1 1 0 0 0 20 4H5.21l-.94-2H1zm16 16c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></svg>`;
 const YILDIZ = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l3 6.6 7.2.8-5.4 4.9 1.5 7.1L12 17.8 5.7 21.4l1.5-7.1L1.8 9.4 9 8.6z"/></svg>`;
@@ -166,6 +201,8 @@ function eslesmeKatmani(u, q) {
 }
 const eslesir = (u, q) => eslesmeKatmani(u, q) > 0;
 
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
 async function yukle() {
   const r = await fetch("data/index.json", { cache: "no-cache" });
   if (!r.ok) { document.getElementById("altbaslik").textContent = "Henüz veri yok — ilk toplama bekleniyor."; return; }
@@ -185,6 +222,7 @@ async function yukle() {
   telefonFavleriniAl();
   ciz();
   hashAc();
+  listeIceAktarVarMi();
 }
 
 async function telefonFavleriniAl() {
@@ -213,10 +251,12 @@ function ciz() {
   const fav = favoriler(), sik = sikAldiklarim();
   // Uygulama içi bildirim: iki listeden gerçek indirimde olanlar
   const firsat = URUNLER.filter(u => (fav.has(u.id) || sik.has(u.id)) && V(u).durum === "gercek");
-  document.getElementById("favUyari").innerHTML = firsat.length
-    ? `<div class="uyari"><b>🔔 Listelerindeki ${firsat.length} ürün gerçek indirimde:</b> ` +
-      firsat.map(u => `<a data-id="${u.id}">${esc(u.ad)}</a> (%${Math.round(V(u).gercek_oran * 100)})`).join(", ") + `</div>`
-    : "";
+  const hedefeGelen = URUNLER.filter(u => hedefte(u));
+  document.getElementById("favUyari").innerHTML =
+    (hedefeGelen.length ? `<div class="uyari"><b>🎯 ${hedefeGelen.length} ürün hedef fiyatına indi:</b> ` +
+      hedefeGelen.map(u => `<a data-id="${u.id}">${esc(u.ad)}</a> (${tl(V(u).fiyat)}, hedef ${tl(hedefler()[u.id])})`).join(", ") + `</div>` : "") +
+    (firsat.length ? `<div class="uyari"><b>🔔 Listelerindeki ${firsat.length} ürün gerçek indirimde:</b> ` +
+      firsat.map(u => `<a data-id="${u.id}">${esc(u.ad)}</a> (%${Math.round(V(u).gercek_oran * 100)})`).join(", ") + `</div>` : "");
 
   const base = URUNLER.filter(u => {
     const kat = document.getElementById("kategori").value;
@@ -235,7 +275,16 @@ function ciz() {
   const q = kucult(document.getElementById("ara").value.trim());
   const katman = new Map(liste.map(u => [u.id, eslesmeKatmani(u, q)]));
   liste.sort((a, b) => katman.get(a.id) - katman.get(b.id));
-  if (sekme === "gercek") liste.sort((a, b) => V(b).gercek_oran - V(a).gercek_oran);
+  const sirala = document.getElementById("sirala").value;
+  const karsilastir = {
+    indirim: (a, b) => (V(b).gercek_oran || 0) - (V(a).gercek_oran || 0),
+    dibe: (a, b) => (V(a).fiyat / (V(a).min60 || V(a).fiyat)) - (V(b).fiyat / (V(b).min60 || V(b).fiyat)) || (V(b).gercek_oran || 0) - (V(a).gercek_oran || 0),
+    ucuz: (a, b) => V(a).fiyat - V(b).fiyat,
+    pahali: (a, b) => V(b).fiyat - V(a).fiyat,
+    ad: (a, b) => a.ad.localeCompare(b.ad, "tr"),
+  }[sirala];
+  if (karsilastir) liste.sort((a, b) => (katman.get(a.id) - katman.get(b.id)) || karsilastir(a, b));
+  else if (sekme === "gercek") liste.sort((a, b) => V(b).gercek_oran - V(a).gercek_oran);
   else if (sekme === "sisirilmis") liste.sort((a, b) => (b.oran || 0) - (a.oran || 0));
   const parca = liste.slice(0, gosterilen);
   const bos = { sik: "Henüz ürün yok. Düzenli aldığın ürünlerde yeşil sepete dokun.",
@@ -256,7 +305,7 @@ function kartHtml(u, fav, sik) {
   const v = V(u);
   const [d, sinif] = DURUM[v.durum] || DURUM.normal;
   const ek = v.durum === "gercek" ? ` %${Math.round(v.gercek_oran * 100)}` : (v.durum === "sisirilmis" && u.oran ? ` (site: %${u.oran})` : "");
-  return `<div class="urun ${sik.has(u.id) ? "l-sik" : ""} ${fav.has(u.id) ? "l-gozlem" : ""}" data-id="${u.id}">
+  return `<div class="urun ${sik.has(u.id) ? "l-sik" : ""} ${fav.has(u.id) ? "l-gozlem" : ""} ${hedefte(u) ? "hedefte" : ""}" data-id="${u.id}">
     <img loading="lazy" src="${esc(u.resim)}" alt="">
     <div>
       <div class="marka">${esc(u.marka)}</div>
@@ -265,6 +314,7 @@ function kartHtml(u, fav, sik) {
       <div class="fiyat ${tur === "gold" && u.gold ? "f-gold" : ""}">${tl(v.fiyat)}</div>
       ${v.diger ? `<div class="satir"><span>${v.digerAd}</span><b class="soluk">${tl(v.diger)}</b></div>` : ""}
       ${donemSatiri(u)}
+      ${hedefSatiri(u)}
       <span class="rozet ${sinif}">${d}${ek}</span>
     </div>
     <div class="isaretler">
@@ -285,6 +335,13 @@ function donemSatiri(u) {
   const ipucu = [gun < 60 ? `Takip ${gun} gündür sürüyor; 60 güne kadar takip süresinin en düşüğü gösterilir` : "Son 60 günün en düşük fiyatı",
     `${v.ad} fiyatına göre`, tarih && `${tarih} tarihinde`].filter(Boolean).join(" · ");
   return `<div class="satir ${dipte ? "dip" : ""}" title="${esc(ipucu)}"><span>${etiket}</span><b>${dipte ? "✓ " : ""}${tl(v.min60)}</b></div>`;
+}
+
+function hedefSatiri(u) {
+  const h = hedefler()[u.id];
+  if (h == null) return "";
+  const ulasti = V(u).fiyat <= h;
+  return `<div class="satir hedef ${ulasti ? "ulasti" : ""}"><span>🎯 Hedef</span><b>${ulasti ? "✓ " : ""}${tl(h)}</b></div>`;
 }
 
 function isaretle(ad, id) {
@@ -322,16 +379,30 @@ async function detayAc(id) {
     <div class="aralik">${[30, 60, 90, 365].map(g => `<button data-aralik="${g}" class="${g === aralikGun ? "aktif" : ""}">${g === 365 ? "1 yıl" : g + " gün"}</button>`).join("")}</div>
     <div id="grafik">Grafik yükleniyor…</div>
     <div class="lejant"><span><i style="background:#5b2a86"></i>Gratis Kart fiyatı</span><span><i style="background:#b6afc0"></i>Kartsız fiyat</span><span><i style="background:#c98a00"></i>Gold & Platinum fiyatı</span><span><i style="border-top:2px dashed #1f7a4d;height:0"></i>İndirim öncesi 30 günün en düşüğü (${tur === "gold" ? "Gold & Platinum" : "Gratis Kart"})</span></div>
+    <div class="hedef-kutu">🎯 Hedef fiyat (${v.ad}):
+      <input id="hedefGir" type="number" inputmode="decimal" step="0.01" min="0" placeholder="örn. ${Math.floor(v.fiyat * 0.8)}" value="${hedefler()[id] ?? ""}">
+      <button class="btn" id="hedefKaydet">Kaydet</button>
+      ${hedefler()[id] != null ? `<button class="btn" id="hedefSil">Kaldır</button>` : ""}
+      <span class="kucuk" style="margin:0">${hedefler()[id] != null ? (v.fiyat <= hedefler()[id] ? "✓ Şu an hedefin altında." : `Hedefe ${tl(v.fiyat - hedefler()[id])} kaldı.`) : ""}</span>
+    </div>
     <div class="eylemler">
       <button class="btn b-sik ${sik.has(id) ? "on" : ""}" data-liste="sik" data-uid="${id}">🛒 ${sik.has(id) ? "Sık aldıklarımda ✓" : "Sık aldıklarıma ekle"}</button>
       <button class="btn b-gozlem ${fav.has(id) ? "on" : ""}" data-liste="fav" data-uid="${id}">★ ${fav.has(id) ? "Gözlemlediklerimde ✓" : "Gözlemle"}</button>
       ${izleniyor ? (telefon
         ? `<a class="btn" target="_blank" href="https://github.com/${REPO}/delete/main/favoriler/${id}.txt">📵 Telefon bildirimini kapat</a>`
-        : `<a class="btn ana" target="_blank" href="https://github.com/${REPO}/new/main?filename=favoriler/${id}.txt&value=${encodeURIComponent(u.ad)}">📱 Telefon bildirimini aç</a>`) : ""}
+        : `<a class="btn ana" target="_blank" href="https://github.com/${REPO}/new/main?filename=favoriler/${id}.txt&value=${encodeURIComponent(u.ad + (hedefler()[id] != null ? "\nhedef: " + hedefler()[id] : ""))}">📱 Telefon bildirimini aç</a>`) : ""}
       <a class="btn" target="_blank" rel="noopener" href="${esc(u.link)}">Gratis'te aç ↗</a>
     </div>
     ${izleniyor ? `<div class="kucuk">${telefon ? "Bu ürün için telefon bildirimi açık." : "Telefon bildirimi için açılan GitHub sayfasında yeşil <b>Commit changes</b> düğmesine basman yeterli."} Uygulama içi bildirim her zaman açık.</div>` : ""}`;
   document.getElementById("perde").classList.add("acik");
+  document.getElementById("hedefKaydet").onclick = () => {
+    const deger = parseFloat(String(document.getElementById("hedefGir").value).replace(",", "."));
+    const h = hedefler();
+    if (deger > 0) h[id] = Math.round(deger * 100) / 100; else delete h[id];
+    hedefKaydet(h); ciz(); detayAc(id);
+  };
+  const silBtn = document.getElementById("hedefSil");
+  if (silBtn) silBtn.onclick = () => { const h = hedefler(); delete h[id]; hedefKaydet(h); ciz(); detayAc(id); };
   try {
     const r = await fetch(`data/urunler/${id}.json`, { cache: "no-cache" });
     const k = await r.json();
@@ -408,6 +479,60 @@ document.addEventListener("click", e => {
   const a = e.target.closest(".uyari a[data-id], .urun[data-id]");
   if (a) detayAc(a.dataset.id);
 });
+/* ---------- Listeleri cihazlar arası aktarma ---------- */
+function listeKodu() {
+  const veri = { s: [...sikAldiklarim()], f: [...favoriler()], h: hedefler() };
+  return btoa(unescape(encodeURIComponent(JSON.stringify(veri)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function paylasPanosu() {
+  const url = location.origin + location.pathname + "#liste=" + listeKodu();
+  const sayi = sikAldiklarim().size + favoriler().size;
+  document.getElementById("pano").innerHTML = `<div class="pano"><b>🔗 Listelerini aktar</b> (${sayi} ürün${Object.keys(hedefler()).length ? ", hedef fiyatlarla" : ""})
+    <div class="kucuk" style="margin-top:4px">Bu linki diğer cihazında aç ya da arkadaşına gönder. Açan kişiye ürünleri kendi listesine eklemek isteyip istemediği sorulur; mevcut listesi silinmez.</div>
+    <input readonly value="${esc(url)}" onclick="this.select()">
+    <div class="eylemler"><button class="btn ana" id="kopyala">Linki kopyala</button>
+    ${navigator.share ? `<button class="btn" id="paylas">Paylaş…</button>` : ""}<button class="btn" id="panoKapat">Kapat</button></div></div>`;
+  document.getElementById("kopyala").onclick = async e => { try { await navigator.clipboard.writeText(url); e.target.textContent = "Kopyalandı ✓"; } catch { document.querySelector("#pano input").select(); } };
+  const p = document.getElementById("paylas");
+  if (p) p.onclick = () => navigator.share({ title: "Gratis listem", url }).catch(() => {});
+  document.getElementById("panoKapat").onclick = () => { document.getElementById("pano").innerHTML = ""; };
+}
+function listeIceAktarVarMi() {
+  const m = location.hash.match(/liste=([A-Za-z0-9_-]+)/);
+  if (!m) return;
+  let veri;
+  try { veri = JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g, "+").replace(/_/g, "/"))))); } catch { return; }
+  const ad = id => (URUNLER.find(u => u.id === id) || {}).ad || id;
+  document.getElementById("pano").innerHTML = `<div class="pano"><b>📥 Bu linkte bir ürün listesi var</b>
+    <div class="kucuk" style="margin-top:4px">🛒 Sık aldıkların: ${(veri.s || []).length} · ★ Gözlemlediklerin: ${(veri.f || []).length} · 🎯 Hedef fiyat: ${Object.keys(veri.h || {}).length}</div>
+    <div class="kucuk">${[...(veri.s || []), ...(veri.f || [])].slice(0, 6).map(id => esc(ad(id))).join(" · ")}${(veri.s || []).length + (veri.f || []).length > 6 ? " …" : ""}</div>
+    <div class="eylemler"><button class="btn ana" id="iceAl">Listelerime ekle</button><button class="btn" id="iceAlma">Vazgeç</button></div></div>`;
+  const temizle = () => { history.replaceState(null, "", location.pathname); document.getElementById("pano").innerHTML = ""; };
+  document.getElementById("iceAl").onclick = () => {
+    const s = sikAldiklarim(); (veri.s || []).forEach(x => s.add(x)); listeKaydet("sik", s);
+    const f = favoriler(); (veri.f || []).forEach(x => f.add(x)); listeKaydet("fav", f);
+    hedefKaydet({ ...hedefler(), ...(veri.h || {}) });
+    temizle(); ciz();
+  };
+  document.getElementById("iceAlma").onclick = temizle;
+}
+document.getElementById("paylasBtn").addEventListener("click", paylasPanosu);
+
+/* ---------- Ana ekrana ekleme ---------- */
+let kurulumIstegi = null;
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); kurulumIstegi = e; });
+document.getElementById("kurBtn").addEventListener("click", async () => {
+  if (kurulumIstegi) { kurulumIstegi.prompt(); await kurulumIstegi.userChoice; kurulumIstegi = null; return; }
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  document.getElementById("pano").innerHTML = `<div class="pano"><b>📲 Ana ekrana ekleme</b><div class="kucuk" style="margin-top:4px">${ios
+    ? "Safari'de alttaki <b>Paylaş</b> (kare ve yukarı ok) düğmesine dokun, sonra <b>Ana Ekrana Ekle</b>'yi seç."
+    : "Chrome'da sağ üstteki <b>⋮</b> menüsünü aç, <b>Ana ekrana ekle</b> veya <b>Uygulamayı yükle</b>'yi seç. Zaten eklediysen bu seçenek görünmez."}</div>
+    <div class="eylemler"><button class="btn" onclick="document.getElementById('pano').innerHTML=''">Tamam</button></div></div>`;
+});
+if (window.matchMedia("(display-mode: standalone)").matches) document.getElementById("kurBtn").hidden = true;
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+
+document.getElementById("sirala").addEventListener("change", () => { gosterilen = 60; ciz(); });
 document.getElementById("ara").addEventListener("input", () => { gosterilen = 60; ciz(); });
 document.getElementById("kategori").addEventListener("change", () => { gosterilen = 60; ciz(); });
 document.getElementById("tur").value = tur;
