@@ -463,17 +463,26 @@ function paylasPanosu() {
     <div class="kucuk" style="margin-top:4px">Bu linki diğer cihazında aç ya da arkadaşına gönder. Açan kişiye ürünleri kendi listesine eklemek isteyip istemediği sorulur; mevcut listesi silinmez.</div>
     <input readonly value="${esc(url)}" onclick="this.select()">
     <div class="eylemler"><button class="btn ana" id="kopyala">Linki kopyala</button>
-    ${navigator.share ? `<button class="btn" id="paylas">Paylaş…</button>` : ""}<button class="btn" id="panoKapat">Kapat</button></div></div>`;
+    ${navigator.share ? `<button class="btn" id="paylas">Paylaş…</button>` : ""}<button class="btn" id="panoKapat">Kapat</button></div>
+    <div style="border-top:1px solid var(--cizgi);margin-top:12px;padding-top:10px"><b>📥 Başka yerden liste al</b>
+    <div class="kucuk" style="margin-top:4px">Safari'de ya da başka bir cihazda kopyaladığın liste linkini buraya yapıştır.</div>
+    <input id="yapistir" placeholder="Linki buraya yapıştır" autocomplete="off">
+    <div class="eylemler"><button class="btn ana" id="yapistirAl">Listeyi getir</button><span class="kucuk" id="yapistirHata" style="margin:0"></span></div></div></div>`;
+  document.getElementById("yapistirAl").onclick = () => {
+    document.getElementById("yapistirHata").textContent = "";
+    const m = document.getElementById("yapistir").value.match(/liste=([A-Za-z0-9_-]+)/);
+    if (!m || !listeIceAktarVarMi(m[1])) document.getElementById("yapistirHata").textContent = "Bu bir liste linki değil gibi görünüyor.";
+  };
   document.getElementById("kopyala").onclick = async e => { try { await navigator.clipboard.writeText(url); e.target.textContent = "Kopyalandı ✓"; } catch { document.querySelector("#pano input").select(); } };
   const p = document.getElementById("paylas");
   if (p) p.onclick = () => navigator.share({ title: "Gratis listem", url }).catch(() => {});
   document.getElementById("panoKapat").onclick = () => { document.getElementById("pano").innerHTML = ""; };
 }
-function listeIceAktarVarMi() {
-  const m = location.hash.match(/liste=([A-Za-z0-9_-]+)/);
-  if (!m) return;
+function listeIceAktarVarMi(kod) {
+  if (!kod) { const m = location.hash.match(/liste=([A-Za-z0-9_-]+)/); if (!m) return false; kod = m[1]; }
   let veri;
-  try { veri = JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g, "+").replace(/_/g, "/"))))); } catch { return; }
+  try { veri = JSON.parse(decodeURIComponent(escape(atob(kod.replace(/-/g, "+").replace(/_/g, "/"))))); } catch { return false; }
+  if (!veri || typeof veri !== "object") return false;
   const ad = id => (URUNLER.find(u => u.id === id) || {}).ad || id;
   document.getElementById("pano").innerHTML = `<div class="pano"><b>📥 Bu linkte bir ürün listesi var</b>
     <div class="kucuk" style="margin-top:4px">🛒 Sık aldıkların: ${(veri.s || []).length} · ★ Gözlemlediklerin: ${(veri.f || []).length} · 🎯 Hedef fiyat: ${Object.keys(veri.h || {}).length}</div>
@@ -487,6 +496,8 @@ function listeIceAktarVarMi() {
     temizle(); ciz();
   };
   document.getElementById("iceAlma").onclick = temizle;
+  window.scrollTo(0, 0);
+  return true;
 }
 document.getElementById("paylasBtn").addEventListener("click", paylasPanosu);
 
@@ -502,6 +513,8 @@ document.getElementById("kurBtn").addEventListener("click", async () => {
     <div class="eylemler"><button class="btn" onclick="document.getElementById('pano').innerHTML=''">Tamam</button></div></div>`;
 });
 if (window.matchMedia("(display-mode: standalone)").matches) document.getElementById("kurBtn").hidden = true;
+// Ana ekran uygulamasından çıkıp yeniden girince listeler kaybolmasın diye tarayıcıdan kalıcı depolama istenir
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 document.getElementById("sirala").addEventListener("change", () => { gosterilen = 60; ciz(); });
