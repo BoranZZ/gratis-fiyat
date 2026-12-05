@@ -115,3 +115,23 @@ def analiz_et(gecmis, bugun, esik=0.03):
         sonuc["aciklama"] = (f"İndirim yok: {tarih} öncesindeki 10 günün en düşüğü {_tl(min10)} TL, "
                              f"şimdi {_tl(fiyat)} TL{kismi}.")
     return sonuc
+
+
+def en_dusuk(gecmis, bugun, gun=60, sutun=KART):
+    """Son `gun` gün içindeki (bugün dahil) en düşük fiyat ve en son görüldüğü tarih."""
+    pencere = [(g, s[sutun]) for g, s in gunluk_seri(gecmis, bugun)
+               if g > bugun - timedelta(days=gun) and s[sutun] and s[sutun] > 0]
+    if not pencere:
+        return None, None
+    en = min(f for _, f in pencere)
+    tarih = max(g for g, f in pencere if f == en)
+    return en, tarih.isoformat()
+
+
+def donem_ozeti(gecmis, bugun, gun=60):
+    """Arama kartlarında gösterilen 'son 60 günün en düşüğü' bilgileri."""
+    kart, kart_tarih = en_dusuk(gecmis, bugun, gun, KART)
+    gold, gold_tarih = en_dusuk(gecmis, bugun, gun, GOLD)
+    pencere = [s[KART] for g, s in gunluk_seri(gecmis, bugun) if g > bugun - timedelta(days=gun)]
+    return {"min60": kart, "min60_tarih": kart_tarih, "max60": max(pencere) if pencere else None,
+            "gold_min60": gold, "gold_min60_tarih": gold_tarih}

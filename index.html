@@ -27,7 +27,7 @@
   .sekme { border: 1px solid var(--cizgi); background: #fff; border-radius: 999px; padding: 7px 13px; font-size: 14px; cursor: pointer; }
   .sekme.aktif { background: var(--mor); color: #fff; border-color: var(--mor); }
   .sekme .say { opacity: .7; margin-left: 4px; }
-  .liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+  .liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
   .urun { background: var(--kart); border: 1px solid var(--cizgi); border-radius: 12px; padding: 10px; display: flex; gap: 10px; cursor: pointer; position: relative; }
   .urun:hover { border-color: #c8bfd4; }
   .urun img { width: 64px; height: 64px; object-fit: contain; flex: none; background: #fafafa; border-radius: 8px; }
@@ -35,6 +35,12 @@
   .urun .marka { font-size: 12px; color: var(--soluk); }
   .urun .fiyat { font-weight: 700; margin-top: 4px; }
   .urun .fiyat s { font-weight: 400; color: var(--soluk); font-size: 12.5px; margin-left: 4px; }
+  .satir { display: flex; justify-content: space-between; gap: 6px; font-size: 12.5px; color: var(--soluk); margin-top: 2px; }
+  .satir span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .satir b { color: var(--yazi); font-weight: 600; white-space: nowrap; }
+  .satir.gold b { color: #8a5d00; }
+  .satir.dip b { color: var(--yesil); }
+  .urun > div { min-width: 0; flex: 1; }
   .rozet { display: inline-block; font-size: 11.5px; padding: 2px 7px; border-radius: 999px; margin-top: 4px; }
   .r-gercek { background: var(--yesil-a); color: var(--yesil); }
   .r-sisirilmis { background: var(--kirmizi-a); color: var(--kirmizi); }
@@ -196,10 +202,23 @@ function kartHtml(u, fav) {
       <div class="marka">${esc(u.marka)}</div>
       <div class="ad">${esc(u.ad)}</div>
       <div class="fiyat">${tl(u.kart)}${ustu}</div>
+      ${u.gold ? `<div class="satir gold"><span>Gold & Platinum</span><b>${tl(u.gold)}</b></div>` : ""}
+      ${donemSatiri(u)}
       <span class="rozet ${sinif}">${d}${ek}</span>
     </div>
     <button class="yildiz ${fav.has(u.id) ? "on" : ""}" data-yildiz="${u.id}" title="Favori">★</button>
   </div>`;
+}
+
+// Son 2 ayın (veya takip daha kısaysa takip süresinin) en düşük Gratis Kart fiyatı
+function donemSatiri(u) {
+  if (u.min60 == null) return "";
+  const gun = Math.min(60, (u.veri_gun || 0) + 1);
+  const etiket = gun >= 60 ? "2 ay en düşük" : "En düşük";
+  const tarih = u.min60_tarih ? new Date(u.min60_tarih + "T12:00:00").toLocaleDateString("tr-TR", { day: "2-digit", month: "2-digit" }) : "";
+  const dipte = u.kart <= u.min60 && u.max60 > u.min60;
+  const ipucu = [gun < 60 ? `Takip ${gun} gündür sürüyor; 60 güne kadar takip süresinin en düşüğü gösterilir` : "Son 60 günün en düşük Gratis Kart fiyatı", tarih && `${tarih} tarihinde`, u.gold_min60 != null && `Gold & Platinum en düşük: ${tl(u.gold_min60)}`].filter(Boolean).join(" · ");
+  return `<div class="satir ${dipte ? "dip" : ""}" title="${esc(ipucu)}"><span>${etiket}</span><b>${dipte ? "✓ " : ""}${tl(u.min60)}</b></div>`;
 }
 
 function yildizla(id) {
@@ -211,7 +230,7 @@ function yildizla(id) {
 }
 
 /* ---------- Detay ve grafik ---------- */
-let aralikGun = 30;
+let aralikGun = 60;
 async function detayAc(id) {
   const u = URUNLER.find(x => x.id === id);
   if (!u) return;
@@ -229,9 +248,11 @@ async function detayAc(id) {
         <span>Kartsız<b>${tl(u.normal)}</b></span>
         <span>Gold & Platinum<b>${tl(u.gold)}</b></span>
         ${u.oran ? `<span>Sitenin dediği indirim<b>%${u.oran}</b></span>` : ""}
+        ${u.min60 != null ? `<span>${(u.veri_gun || 0) + 1 >= 60 ? "2 ayın en düşüğü" : "Takipteki en düşük"}<b>${tl(u.min60)}</b></span>` : ""}
+        ${u.gold_min60 != null ? `<span>Gold & Platinum en düşük<b>${tl(u.gold_min60)}</b></span>` : ""}
       </div></div></div>
     <div class="karar ${sinif}"><b>${d}.</b> ${esc(u.aciklama.replace(/^[^:]+:\s*/, ""))}</div>
-    <div class="aralik">${[30, 90, 365].map(g => `<button data-aralik="${g}" class="${g === aralikGun ? "aktif" : ""}">${g === 365 ? "1 yıl" : g + " gün"}</button>`).join("")}</div>
+    <div class="aralik">${[30, 60, 90, 365].map(g => `<button data-aralik="${g}" class="${g === aralikGun ? "aktif" : ""}">${g === 365 ? "1 yıl" : g + " gün"}</button>`).join("")}</div>
     <div id="grafik">Grafik yükleniyor…</div>
     <div class="lejant"><span><i style="background:#5b2a86"></i>Gratis Kart fiyatı</span><span><i style="background:#b6afc0"></i>Kartsız fiyat</span><span><i style="background:#c98a00"></i>Gold & Platinum fiyatı</span><span><i style="border-top:2px dashed #1f7a4d;height:0"></i>İndirim öncesi 30 günün en düşüğü</span></div>
     <div class="eylemler">

@@ -14,7 +14,7 @@ from pathlib import Path
 
 import requests
 
-from analiz import analiz_et, _tl
+from analiz import analiz_et, donem_ozeti, _tl
 
 KOK = Path(__file__).resolve().parent
 VERI = KOK / "data"
@@ -173,6 +173,7 @@ def main():
             "gercek_oran": a.get("gercek_oran", 0),
             "min10": a.get("min10"), "min30": a.get("min30"),
             "veri_gun": a.get("veri_gun", 0),
+            **donem_ozeti(h, gun),
         })
 
     # Bu çalışmada görünmeyen ama önceden bilinen ürünleri "satışta değil" olarak tut
