@@ -117,6 +117,7 @@
   </div>
 </header>
 <main>
+  <div id="guncelle"></div>
   <div id="pano"></div>
   <div id="favUyari"></div>
   <div class="bilgi" id="birikiyor" hidden></div>
@@ -147,6 +148,9 @@
 
 <script>
 const REPO = "BoranZZ/gratis-fiyat";
+// Uygulama sürümü: her yayında surum.txt ile birlikte artırılır. Ana ekran uygulaması eski sürümde
+// kalırsa üstte "Güncelle" düğmesi çıkar; listeler (bu cihazdaki kayıtlar) güncellemede silinmez.
+const SURUM = "2026-12-05.3";
 const DURUM = {
   gercek: ["Gerçek indirim", "r-gercek"],
   sisirilmis: ["Şişirilmiş indirim", "r-sisirilmis"],
@@ -500,6 +504,20 @@ function listeIceAktarVarMi(kod) {
   return true;
 }
 document.getElementById("paylasBtn").addEventListener("click", paylasPanosu);
+
+/* ---------- Sürüm kontrolü ---------- */
+async function surumKontrol() {
+  try {
+    const yeni = (await fetch("surum.txt?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.text() : "")).trim();
+    if (yeni && yeni !== SURUM) {
+      document.getElementById("guncelle").innerHTML = `<div class="uyari" style="background:#ede4f6;border-color:#cdb6e4">
+        <b>Yeni sürüm hazır.</b> Listelerin silinmez. <button class="btn ana" id="guncelleBtn" style="margin-left:6px">Güncelle</button></div>`;
+      document.getElementById("guncelleBtn").onclick = () => location.replace(location.pathname + "?v=" + encodeURIComponent(yeni));
+    }
+  } catch {}
+}
+surumKontrol();
+document.addEventListener("visibilitychange", () => { if (!document.hidden) surumKontrol(); });
 
 /* ---------- Ana ekrana ekleme ---------- */
 let kurulumIstegi = null;

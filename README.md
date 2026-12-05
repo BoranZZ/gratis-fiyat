@@ -22,3 +22,6 @@ Takip edilen fiyat "Gratis Kart ile" fiyatıdır; kartsız ve Gold & Platinum fi
 - `data/index.json` – uygulamanın okuduğu güncel özet
 - `favoriler/<id>.txt` – telefon bildirimi açık ürünler
 - `config.json` – kanal adı, eşikler, kategoriler
+
+## Yayın notu
+`index.html` her değiştiğinde içindeki `SURUM` ve `surum.txt` aynı yeni değere çekilir. Ana ekran uygulaması eski sürümdeyse kullanıcıya "Güncelle" düğmesi gösterilir; listeler cihazda kalır, silinmez.
