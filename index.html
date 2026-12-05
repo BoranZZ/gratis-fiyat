@@ -155,6 +155,7 @@ const DURUM = {
   yeni: ["Veri birikiyor", "r-yeni"],
   satista_degil: ["Satışta değil", "r-satista_degil"],
 };
+let ACIKLAMA = null;
 let URUNLER = [], META = {}, sekme = "tumu", gosterilen = 60, telefonFav = new Set();
 let tur = (() => { try { return localStorage.getItem("tur") || "gold"; } catch { return "gold"; } })();
 // Seçili fiyat türüne göre ürünün görünümü (Gold & Platinum veya Gratis Kart)
@@ -186,8 +187,9 @@ const tl = v => v == null ? "–" : v.toLocaleString("tr-TR", { minimumFractionD
 const kucult = s => (s || "").toLocaleLowerCase("tr-TR")
   .replace(/[ıİ]/g, "i").replace(/ş/g, "s").replace(/ğ/g, "g").replace(/ü/g, "u").replace(/ö/g, "o").replace(/ç/g, "c")
   .replace(/[^a-z0-9&]+/g, " ");
-// Arama iki katmanlı: 1 = bütün kelimeler ürün adında/markasında geçiyor,
-// 2 = kelimeler ancak kategori adları ve Gratis'in anahtar kelimeleriyle birlikte tamamlanıyor, 0 = eşleşmiyor.
+// Arama üç katmanlı: 1 = bütün kelimeler ürün adında/markasında geçiyor,
+// 2 = kelimeler ancak kategori adları ve Gratis'in anahtar kelimeleriyle birlikte tamamlanıyor,
+// 3 = kelimeler ürün açıklamasıyla birlikte tamamlanıyor (Gratis'in kendi araması da açıklamaya bakıyor), 0 = eşleşmiyor.
 // "roll on", "roll-on" ve "rollon" aynı sayılır.
 function eslesmeKatmani(u, q) {
   if (!q) return 1;
@@ -197,6 +199,8 @@ function eslesmeKatmani(u, q) {
   if (kelimeler.every(k => ad.includes(k)) || ad.includes(bitisikQ)) return 1;
   const genis = ad + kucult(" " + (u.kat || "") + " " + (u.ust || "") + " " + (u.etiket || "")).replace(/ /g, "");
   if (kelimeler.every(k => genis.includes(k))) return 2;
+  const ac = ACIKLAMA && ACIKLAMA[u.id];
+  if (ac && kelimeler.every(k => genis.includes(k) || ac.includes(k))) return 3;
   return 0;
 }
 const eslesir = (u, q) => eslesmeKatmani(u, q) > 0;
@@ -223,6 +227,10 @@ async function yukle() {
   ciz();
   hashAc();
   listeIceAktarVarMi();
+  // Açıklama kelimeleri ayrı ve büyük bir dosya; sayfa açıldıktan sonra arka planda yüklenir
+  fetch("data/aciklama.json", { cache: "no-cache" }).then(r => r.ok ? r.json() : null).then(j => {
+    if (j) { ACIKLAMA = j; if (document.getElementById("ara").value.trim()) ciz(); }
+  }).catch(() => {});
 }
 
 async function telefonFavleriniAl() {
@@ -292,8 +300,8 @@ function ciz() {
   let oncekiKatman = 1;
   document.getElementById("liste").innerHTML = parca.length ? parca.map(u => {
       const k = katman.get(u.id);
-      const ayirac = k === 2 && oncekiKatman !== 2
-        ? `<div class="ayirac">Kategorisi veya Gratis'in anahtar kelimeleri eşleşen ürünler</div>` : "";
+      const ayirac = k !== oncekiKatman && k > 1
+        ? `<div class="ayirac">${k === 2 ? "Kategorisi eşleşen ürünler" : "Açıklamasında geçen ürünler"}</div>` : "";
       oncekiKatman = k;
       return ayirac + kartHtml(u, fav, sik);
     }).join("")
