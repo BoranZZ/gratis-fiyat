@@ -1,9 +1,13 @@
 name: Günlük fiyat toplama
 
-# Her gün 09:17 (İstanbul) = 06:17 UTC. Actions sekmesinden "Run workflow" ile elle de çalışır.
+# Her gün 09:17 (İstanbul) = 06:17 UTC. GitHub zamanlanmış işleri bazen atladığı için
+# 13:47 ve 20:47'de (İstanbul) yedek denemeler var; o gün veri toplandıysa hemen biterler.
+# Actions sekmesinden "Run workflow" ile elle de çalışır.
 on:
   schedule:
     - cron: "17 6 * * *"
+    - cron: "47 10 * * *"
+    - cron: "47 17 * * *"
   workflow_dispatch:
 
 permissions:

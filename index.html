@@ -233,7 +233,7 @@ async function detayAc(id) {
     <div class="karar ${sinif}"><b>${d}.</b> ${esc(u.aciklama.replace(/^[^:]+:\s*/, ""))}</div>
     <div class="aralik">${[30, 90, 365].map(g => `<button data-aralik="${g}" class="${g === aralikGun ? "aktif" : ""}">${g === 365 ? "1 yıl" : g + " gün"}</button>`).join("")}</div>
     <div id="grafik">Grafik yükleniyor…</div>
-    <div class="lejant"><span><i style="background:#5b2a86"></i>Gratis Kart fiyatı</span><span><i style="background:#b6afc0"></i>Kartsız fiyat</span><span><i style="border-top:2px dashed #1f7a4d;height:0"></i>İndirim öncesi 30 günün en düşüğü</span></div>
+    <div class="lejant"><span><i style="background:#5b2a86"></i>Gratis Kart fiyatı</span><span><i style="background:#b6afc0"></i>Kartsız fiyat</span><span><i style="background:#c98a00"></i>Gold & Platinum fiyatı</span><span><i style="border-top:2px dashed #1f7a4d;height:0"></i>İndirim öncesi 30 günün en düşüğü</span></div>
     <div class="eylemler">
       <button class="btn ${fav.has(id) ? "" : "ana"}" data-yildiz="${id}">${fav.has(id) ? "★ Favorilerden çıkar" : "☆ Favorilere ekle"}</button>
       ${fav.has(id) ? (telefon
@@ -259,12 +259,12 @@ function grafikCiz(h, u) {
   let i = 0;
   for (let g = new Date(gun(h[0][0])); g <= son; g.setDate(g.getDate() + 1)) {
     while (i + 1 < h.length && gun(h[i + 1][0]) <= g) i++;
-    if (g >= bas) noktalar.push({ t: new Date(g), normal: h[i][1], kart: h[i][2] });
+    if (g >= bas) noktalar.push({ t: new Date(g), normal: h[i][1], kart: h[i][2], gold: h[i][3] });
   }
   if (!noktalar.length) { document.getElementById("grafik").textContent = "Bu aralıkta veri yok."; return; }
   const W = Math.max(330, Math.min(720, document.getElementById("grafik").clientWidth || 720)), H = W < 500 ? 240 : 260, sol = 52, sag = 10, ust = 14, alt = 30;
   const t0 = Math.min(bas.getTime(), noktalar[0].t.getTime()), t1 = son.getTime();
-  const degerler = noktalar.flatMap(n => [n.kart, n.normal]).concat(u.min30 ?? []);
+  const degerler = noktalar.flatMap(n => [n.kart, n.normal, n.gold].filter(v => v > 0)).concat(u.min30 ?? []);
   let lo = Math.min(...degerler), hi = Math.max(...degerler);
   if (hi === lo) { hi += 1; lo = Math.max(0, lo - 1); }
   const pad = (hi - lo) * 0.12; lo = Math.max(0, lo - pad); hi += pad;
@@ -285,11 +285,13 @@ function grafikCiz(h, u) {
   xt.forEach((t, k) => { svg += `<text x="${x(t.getTime())}" y="${H - 8}" text-anchor="${k === 0 ? "start" : k === xt.length - 1 ? "end" : "middle"}" font-size="11" fill="#6b6575">${fmt(t)}</text>`; });
   if (u.min30 != null && u.durum !== "yeni") svg += `<line x1="${sol}" x2="${W - sag}" y1="${y(u.min30)}" y2="${y(u.min30)}" stroke="#1f7a4d" stroke-dasharray="5 4"/>`;
   svg += `<path d="${yol("normal")}" fill="none" stroke="#b6afc0" stroke-width="2"/>`;
+  if (noktalar.some(n => n.gold > 0)) svg += `<path d="${yol("gold")}" fill="none" stroke="#c98a00" stroke-width="2"/>`;
   svg += `<path d="${yol("kart")}" fill="none" stroke="#5b2a86" stroke-width="2.5"/>`;
-  noktalar.forEach(n => { svg += `<circle cx="${x(n.t.getTime())}" cy="${y(n.kart)}" r="7" fill="transparent"><title>${fmt(n.t)}: ${tl(n.kart)} (kartsız ${tl(n.normal)})</title></circle>`; });
+  noktalar.forEach(n => { svg += `<circle cx="${x(n.t.getTime())}" cy="${y(n.kart)}" r="7" fill="transparent"><title>${fmt(n.t)}: Gratis Kart ${tl(n.kart)} · kartsız ${tl(n.normal)} · Gold & Platinum ${tl(n.gold)}</title></circle>`; });
   const sonN = noktalar[noktalar.length - 1];
   svg += `<circle cx="${x(sonN.t.getTime())}" cy="${y(sonN.kart)}" r="4" fill="#5b2a86"/>`;
   svg += `<text x="${x(sonN.t.getTime()) - 6}" y="${y(sonN.kart) - 9}" text-anchor="end" font-size="12" font-weight="600" fill="#1d1a22">Bugün ${tl(sonN.kart)}</text>`;
+  if (sonN.gold > 0) svg += `<circle cx="${x(sonN.t.getTime())}" cy="${y(sonN.gold)}" r="3.5" fill="#c98a00"/><text x="${x(sonN.t.getTime()) - 6}" y="${y(sonN.gold) + 16}" text-anchor="end" font-size="11.5" fill="#8a5d00">Gold & Platinum ${tl(sonN.gold)}</text>`;
   if (minNokta.kart < sonN.kart) svg += `<text x="${x(minNokta.t.getTime())}" y="${y(minNokta.kart) + 18}" text-anchor="middle" font-size="11.5" fill="#1d1a22">En düşük ${tl(minNokta.kart)}</text>`;
   svg += `</svg>`;
   document.getElementById("grafik").innerHTML = svg +

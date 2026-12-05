@@ -119,6 +119,13 @@ def main():
     gun_s = gun.isoformat()
     URUNLER.mkdir(parents=True, exist_ok=True)
 
+    # Zamanlanmış yedek denemeler: bugünün verisi zaten varsa tekrar toplama
+    if os.environ.get("GITHUB_EVENT_NAME") == "schedule" and (VERI / "index.json").exists():
+        meta = json.loads((VERI / "index.json").read_text(encoding="utf-8")).get("meta", {})
+        if meta.get("tarih") == gun_s and meta.get("urun_sayisi", 0) >= 1000:
+            print(f"{gun_s} verisi zaten toplanmış; bu deneme atlandı.")
+            return
+
     bulunan = {}
     hatalar = 0
     for yol in AYAR["kategoriler"]:
