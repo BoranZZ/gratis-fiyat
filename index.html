@@ -282,7 +282,7 @@ function grafikCiz(h, u) {
   const minNokta = noktalar.reduce((a, n) => n.kart < a.kart ? n : a);
   let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Fiyat geçmişi">`;
   ticks.forEach(v => { svg += `<line x1="${sol}" x2="${W - sag}" y1="${y(v)}" y2="${y(v)}" stroke="#eceaf0"/><text x="${sol - 6}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="#6b6575">${v.toLocaleString("tr-TR", { maximumFractionDigits: v < 100 ? 1 : 0 })}</text>`; });
-  xt.forEach(t => { svg += `<text x="${x(t.getTime())}" y="${H - 8}" text-anchor="middle" font-size="11" fill="#6b6575">${fmt(t)}</text>`; });
+  xt.forEach((t, k) => { svg += `<text x="${x(t.getTime())}" y="${H - 8}" text-anchor="${k === 0 ? "start" : k === xt.length - 1 ? "end" : "middle"}" font-size="11" fill="#6b6575">${fmt(t)}</text>`; });
   if (u.min30 != null && u.durum !== "yeni") svg += `<line x1="${sol}" x2="${W - sag}" y1="${y(u.min30)}" y2="${y(u.min30)}" stroke="#1f7a4d" stroke-dasharray="5 4"/>`;
   svg += `<path d="${yol("normal")}" fill="none" stroke="#b6afc0" stroke-width="2"/>`;
   svg += `<path d="${yol("kart")}" fill="none" stroke="#5b2a86" stroke-width="2.5"/>`;
