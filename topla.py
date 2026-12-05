@@ -159,6 +159,11 @@ def main():
         at = u.get("attributes") or {}
         kategoriler = at.get("categories") or []
         resim = (u.get("imageUrls") or [{}])[0].get("fileUrl", "")
+        # Gratis'in kendi aramasında kullandığı anahtar kelimeler ve ürün tipi bilgileri
+        etiketler = []
+        for parca in (at.get("keywords") or []) + kategoriler + [at.get("urunTipi"), at.get("urunTuru")]:
+            if isinstance(parca, str) and parca.strip() and parca.strip() not in etiketler:
+                etiketler.append(parca.strip())
         liste.append({
             "id": uid,
             "ad": at.get("displayName", ""),
@@ -166,6 +171,7 @@ def main():
             "kat": kategoriler[-1] if kategoriler else "",
             "ust": kategoriler[0] if kategoriler else "",
             "link": u.get("shareLink", ""),
+            "etiket": " ".join(etiketler)[:300],
             "resim": resim.replace("_1024x1024", "_300x300") if resim else "",
             "normal": yeni[1], "kart": yeni[2], "gold": yeni[3], "oran": yeni[4],
             "stok": u.get("stockStatus", ""),

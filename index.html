@@ -63,6 +63,7 @@
   .sekme.t-gozlem.aktif { background: #e3a008; color: #fff; border-color: #e3a008; }
   .btn.b-sik.on { background: var(--yesil-a); border-color: #9fd3b5; color: var(--yesil); }
   .btn.b-gozlem.on { background: #fff6d6; border-color: #f0d58a; color: #8a5d00; }
+  .ayirac { grid-column: 1 / -1; font-size: 13px; color: var(--soluk); border-top: 1px solid var(--cizgi); padding-top: 10px; margin-top: 4px; }
   .daha { display: block; margin: 14px auto; padding: 10px 18px; border-radius: 8px; border: 1px solid var(--cizgi); background: #fff; cursor: pointer; font-size: 14px; }
   .bos { color: var(--soluk); padding: 30px 0; text-align: center; }
   /* Detay */
@@ -150,14 +151,20 @@ const tl = v => v == null ? "–" : v.toLocaleString("tr-TR", { minimumFractionD
 const kucult = s => (s || "").toLocaleLowerCase("tr-TR")
   .replace(/[ıİ]/g, "i").replace(/ş/g, "s").replace(/ğ/g, "g").replace(/ü/g, "u").replace(/ö/g, "o").replace(/ç/g, "c")
   .replace(/[^a-z0-9&]+/g, " ");
-// Her kelime ürün adında/markasında geçmeli; "roll on", "roll-on" ve "rollon" aynı sayılır
-function eslesir(u, q) {
-  if (!q) return true;
-  const metin = kucult(u.ad + " " + u.marka);
-  const bitisik = metin.replace(/ /g, "");
-  return q.split(" ").filter(Boolean).every(k => bitisik.includes(k)) || bitisik.includes(q.replace(/ /g, ""));
+// Arama iki katmanlı: 1 = bütün kelimeler ürün adında/markasında geçiyor,
+// 2 = kelimeler ancak kategori adları ve Gratis'in anahtar kelimeleriyle birlikte tamamlanıyor, 0 = eşleşmiyor.
+// "roll on", "roll-on" ve "rollon" aynı sayılır.
+function eslesmeKatmani(u, q) {
+  if (!q) return 1;
+  const kelimeler = q.split(" ").filter(Boolean);
+  const bitisikQ = q.replace(/ /g, "");
+  const ad = kucult(u.ad + " " + u.marka).replace(/ /g, "");
+  if (kelimeler.every(k => ad.includes(k)) || ad.includes(bitisikQ)) return 1;
+  const genis = ad + kucult(" " + (u.kat || "") + " " + (u.ust || "") + " " + (u.etiket || "")).replace(/ /g, "");
+  if (kelimeler.every(k => genis.includes(k))) return 2;
+  return 0;
 }
-const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const eslesir = (u, q) => eslesmeKatmani(u, q) > 0;
 
 async function yukle() {
   const r = await fetch("data/index.json", { cache: "no-cache" });
@@ -225,12 +232,22 @@ function ciz() {
     `<button class="sekme ${renk[k] || ""} ${k === sekme ? "aktif" : ""}" data-sekme="${k}">${ad[k]}<span class="say">${say[k].toLocaleString("tr-TR")}</span></button>`).join("");
 
   let liste = filtrele();
+  const q = kucult(document.getElementById("ara").value.trim());
+  const katman = new Map(liste.map(u => [u.id, eslesmeKatmani(u, q)]));
+  liste.sort((a, b) => katman.get(a.id) - katman.get(b.id));
   if (sekme === "gercek") liste.sort((a, b) => V(b).gercek_oran - V(a).gercek_oran);
   else if (sekme === "sisirilmis") liste.sort((a, b) => (b.oran || 0) - (a.oran || 0));
   const parca = liste.slice(0, gosterilen);
   const bos = { sik: "Henüz ürün yok. Düzenli aldığın ürünlerde yeşil sepete dokun.",
     fav: "Henüz ürün yok. Fiyatını izlemek istediğin ürünlerde sarı yıldıza dokun." };
-  document.getElementById("liste").innerHTML = parca.length ? parca.map(u => kartHtml(u, fav, sik)).join("")
+  let oncekiKatman = 1;
+  document.getElementById("liste").innerHTML = parca.length ? parca.map(u => {
+      const k = katman.get(u.id);
+      const ayirac = k === 2 && oncekiKatman !== 2
+        ? `<div class="ayirac">Kategorisi veya Gratis'in anahtar kelimeleri eşleşen ürünler</div>` : "";
+      oncekiKatman = k;
+      return ayirac + kartHtml(u, fav, sik);
+    }).join("")
     : `<div class="bos">${bos[sekme] || "Sonuç yok."}</div>`;
   document.getElementById("daha").hidden = liste.length <= gosterilen;
 }
