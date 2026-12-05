@@ -32,6 +32,7 @@
   .urun:hover { border-color: #c8bfd4; }
   .urun img { width: 64px; height: 64px; object-fit: contain; flex: none; background: #fafafa; border-radius: 8px; }
   .urun .ad { font-size: 13.5px; line-height: 1.3; max-height: 3.9em; overflow: hidden; padding-right: 22px; }
+  .urun .marka { padding-right: 52px; }
   .urun .marka { font-size: 12px; color: var(--soluk); }
   .urun .fiyat { font-weight: 700; margin-top: 4px; }
   .urun .fiyat s { font-weight: 400; color: var(--soluk); font-size: 12.5px; margin-left: 4px; }
@@ -48,8 +49,20 @@
   .r-gercek { background: var(--yesil-a); color: var(--yesil); }
   .r-sisirilmis { background: var(--kirmizi-a); color: var(--kirmizi); }
   .r-normal, .r-yeni, .r-satista_degil { background: var(--gri-a); color: var(--soluk); }
-  .yildiz { position: absolute; top: 6px; right: 8px; font-size: 20px; color: #c9c2d3; background: none; border: 0; cursor: pointer; padding: 0; line-height: 1; }
-  .yildiz.on { color: #e3a008; }
+  .isaretler { position: absolute; top: 6px; right: 6px; display: flex; gap: 2px; }
+  .isaret { background: none; border: 0; cursor: pointer; padding: 2px; line-height: 0; color: #c9c2d3; }
+  .isaret svg { width: 20px; height: 20px; }
+  .isaret.sik.on { color: var(--yesil); }
+  .isaret.gozlem.on { color: #e3a008; }
+  .urun.l-sik { border-color: #9fd3b5; box-shadow: inset 4px 0 0 var(--yesil); }
+  .urun.l-gozlem { border-color: #f0d58a; box-shadow: inset 4px 0 0 #e3a008; }
+  .urun.l-sik.l-gozlem { box-shadow: inset 4px 0 0 var(--yesil), inset 8px 0 0 #e3a008; }
+  .sekme.t-sik { border-color: #9fd3b5; color: var(--yesil); }
+  .sekme.t-gozlem { border-color: #f0d58a; color: #8a5d00; }
+  .sekme.t-sik.aktif { background: var(--yesil); color: #fff; border-color: var(--yesil); }
+  .sekme.t-gozlem.aktif { background: #e3a008; color: #fff; border-color: #e3a008; }
+  .btn.b-sik.on { background: var(--yesil-a); border-color: #9fd3b5; color: var(--yesil); }
+  .btn.b-gozlem.on { background: #fff6d6; border-color: #f0d58a; color: #8a5d00; }
   .daha { display: block; margin: 14px auto; padding: 10px 18px; border-radius: 8px; border: 1px solid var(--cizgi); background: #fff; cursor: pointer; font-size: 14px; }
   .bos { color: var(--soluk); padding: 30px 0; text-align: center; }
   /* Detay */
@@ -123,10 +136,16 @@ function V(u) {
     min60: u.min60, max60: u.max60, min60_tarih: u.min60_tarih };
 }
 
-function favoriler() {
-  try { return new Set(JSON.parse(localStorage.getItem("fav") || "[]")); } catch { return new Set(); }
+// İki kişisel liste: "sik" = Sık aldıklarım (yeşil), "fav" = Gözlemlediklerim (sarı yıldız)
+function liste(ad) {
+  try { return new Set(JSON.parse(localStorage.getItem(ad) || "[]")); } catch { return new Set(); }
 }
-function favKaydet(s) { try { localStorage.setItem("fav", JSON.stringify([...s])); } catch {} }
+function listeKaydet(ad, s) { try { localStorage.setItem(ad, JSON.stringify([...s])); } catch {} }
+const favoriler = () => liste("fav");
+const sikAldiklarim = () => liste("sik");
+const takipteMi = id => favoriler().has(id) || sikAldiklarim().has(id);
+const SEPET = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 18c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zM1 2v2h2l3.6 7.6-1.35 2.45c-.16.28-.25.61-.25.95 0 1.1.9 2 2 2h12v-2H7.42a.25.25 0 0 1-.22-.37L8.1 13h7.45c.75 0 1.41-.41 1.75-1.03l3.58-6.49A1 1 0 0 0 20 4H5.21l-.94-2H1zm16 16c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></svg>`;
+const YILDIZ = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l3 6.6 7.2.8-5.4 4.9 1.5 7.1L12 17.8 5.7 21.4l1.5-7.1L1.8 9.4 9 8.6z"/></svg>`;
 const tl = v => v == null ? "–" : v.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " TL";
 const kucult = s => (s || "").toLocaleLowerCase("tr-TR")
   .replace(/[ıİ]/g, "i").replace(/ş/g, "s").replace(/ğ/g, "g").replace(/ü/g, "u").replace(/ö/g, "o").replace(/ç/g, "c")
@@ -171,23 +190,24 @@ async function telefonFavleriniAl() {
 function filtrele() {
   const q = kucult(document.getElementById("ara").value.trim());
   const kat = document.getElementById("kategori").value;
-  const fav = favoriler();
+  const fav = favoriler(), sik = sikAldiklarim();
   return URUNLER.filter(u => {
     if (kat && u.ust !== kat) return false;
     if (!eslesir(u, q)) return false;
     if (sekme === "gercek") return V(u).durum === "gercek";
     if (sekme === "sisirilmis") return V(u).durum === "sisirilmis";
+    if (sekme === "sik") return sik.has(u.id);
     if (sekme === "fav") return fav.has(u.id);
     return true;
   });
 }
 
 function ciz() {
-  const fav = favoriler();
-  // Uygulama içi bildirim: favorilerden gerçek indirimde olanlar
-  const firsat = URUNLER.filter(u => fav.has(u.id) && V(u).durum === "gercek");
+  const fav = favoriler(), sik = sikAldiklarim();
+  // Uygulama içi bildirim: iki listeden gerçek indirimde olanlar
+  const firsat = URUNLER.filter(u => (fav.has(u.id) || sik.has(u.id)) && V(u).durum === "gercek");
   document.getElementById("favUyari").innerHTML = firsat.length
-    ? `<div class="uyari"><b>🔔 Favorilerinden ${firsat.length} ürün gerçek indirimde:</b> ` +
+    ? `<div class="uyari"><b>🔔 Listelerindeki ${firsat.length} ürün gerçek indirimde:</b> ` +
       firsat.map(u => `<a data-id="${u.id}">${esc(u.ad)}</a> (%${Math.round(V(u).gercek_oran * 100)})`).join(", ") + `</div>`
     : "";
 
@@ -197,25 +217,29 @@ function ciz() {
     return (!kat || u.ust === kat) && eslesir(u, q);
   });
   const say = { tumu: base.length, gercek: base.filter(u => V(u).durum === "gercek").length,
-    sisirilmis: base.filter(u => V(u).durum === "sisirilmis").length, fav: base.filter(u => fav.has(u.id)).length };
-  const ad = { tumu: "Tümü", gercek: "Gerçek indirim", sisirilmis: "Şişirilmiş indirim", fav: "★ Favorilerim" };
+    sisirilmis: base.filter(u => V(u).durum === "sisirilmis").length,
+    sik: base.filter(u => sik.has(u.id)).length, fav: base.filter(u => fav.has(u.id)).length };
+  const ad = { tumu: "Tümü", gercek: "Gerçek indirim", sisirilmis: "Şişirilmiş indirim", sik: "🛒 Sık aldıklarım", fav: "★ Gözlemlediklerim" };
+  const renk = { sik: "t-sik", fav: "t-gozlem" };
   document.getElementById("sekmeler").innerHTML = Object.keys(ad).map(k =>
-    `<button class="sekme ${k === sekme ? "aktif" : ""}" data-sekme="${k}">${ad[k]}<span class="say">${say[k].toLocaleString("tr-TR")}</span></button>`).join("");
+    `<button class="sekme ${renk[k] || ""} ${k === sekme ? "aktif" : ""}" data-sekme="${k}">${ad[k]}<span class="say">${say[k].toLocaleString("tr-TR")}</span></button>`).join("");
 
   let liste = filtrele();
   if (sekme === "gercek") liste.sort((a, b) => V(b).gercek_oran - V(a).gercek_oran);
   else if (sekme === "sisirilmis") liste.sort((a, b) => (b.oran || 0) - (a.oran || 0));
   const parca = liste.slice(0, gosterilen);
-  document.getElementById("liste").innerHTML = parca.length ? parca.map(u => kartHtml(u, fav)).join("")
-    : `<div class="bos">${sekme === "fav" ? "Henüz favori yok. Bir ürünün yıldızına dokunarak ekleyebilirsin." : "Sonuç yok."}</div>`;
+  const bos = { sik: "Henüz ürün yok. Düzenli aldığın ürünlerde yeşil sepete dokun.",
+    fav: "Henüz ürün yok. Fiyatını izlemek istediğin ürünlerde sarı yıldıza dokun." };
+  document.getElementById("liste").innerHTML = parca.length ? parca.map(u => kartHtml(u, fav, sik)).join("")
+    : `<div class="bos">${bos[sekme] || "Sonuç yok."}</div>`;
   document.getElementById("daha").hidden = liste.length <= gosterilen;
 }
 
-function kartHtml(u, fav) {
+function kartHtml(u, fav, sik) {
   const v = V(u);
   const [d, sinif] = DURUM[v.durum] || DURUM.normal;
   const ek = v.durum === "gercek" ? ` %${Math.round(v.gercek_oran * 100)}` : (v.durum === "sisirilmis" && u.oran ? ` (site: %${u.oran})` : "");
-  return `<div class="urun" data-id="${u.id}">
+  return `<div class="urun ${sik.has(u.id) ? "l-sik" : ""} ${fav.has(u.id) ? "l-gozlem" : ""}" data-id="${u.id}">
     <img loading="lazy" src="${esc(u.resim)}" alt="">
     <div>
       <div class="marka">${esc(u.marka)}</div>
@@ -226,7 +250,10 @@ function kartHtml(u, fav) {
       ${donemSatiri(u)}
       <span class="rozet ${sinif}">${d}${ek}</span>
     </div>
-    <button class="yildiz ${fav.has(u.id) ? "on" : ""}" data-yildiz="${u.id}" title="Favori">★</button>
+    <div class="isaretler">
+      <button class="isaret sik ${sik.has(u.id) ? "on" : ""}" data-liste="sik" data-uid="${u.id}" title="Sık aldıklarım">${SEPET}</button>
+      <button class="isaret gozlem ${fav.has(u.id) ? "on" : ""}" data-liste="fav" data-uid="${u.id}" title="Gözlemlediklerim">${YILDIZ}</button>
+    </div>
   </div>`;
 }
 
@@ -243,10 +270,10 @@ function donemSatiri(u) {
   return `<div class="satir ${dipte ? "dip" : ""}" title="${esc(ipucu)}"><span>${etiket}</span><b>${dipte ? "✓ " : ""}${tl(v.min60)}</b></div>`;
 }
 
-function yildizla(id) {
-  const fav = favoriler();
-  fav.has(id) ? fav.delete(id) : fav.add(id);
-  favKaydet(fav);
+function isaretle(ad, id) {
+  const s = liste(ad);
+  s.has(id) ? s.delete(id) : s.add(id);
+  listeKaydet(ad, s);
   ciz();
   if (document.getElementById("perde").classList.contains("acik")) detayAc(id);
 }
@@ -257,7 +284,7 @@ async function detayAc(id) {
   const u = URUNLER.find(x => x.id === id);
   if (!u) return;
   history.replaceState(null, "", "#u=" + id);
-  const fav = favoriler();
+  const fav = favoriler(), sik = sikAldiklarim(), izleniyor = fav.has(id) || sik.has(id);
   const v = V(u);
   const [d, sinif] = DURUM[v.durum] || DURUM.normal;
   const telefon = telefonFav.has(id);
@@ -279,13 +306,14 @@ async function detayAc(id) {
     <div id="grafik">Grafik yükleniyor…</div>
     <div class="lejant"><span><i style="background:#5b2a86"></i>Gratis Kart fiyatı</span><span><i style="background:#b6afc0"></i>Kartsız fiyat</span><span><i style="background:#c98a00"></i>Gold & Platinum fiyatı</span><span><i style="border-top:2px dashed #1f7a4d;height:0"></i>İndirim öncesi 30 günün en düşüğü (${tur === "gold" ? "Gold & Platinum" : "Gratis Kart"})</span></div>
     <div class="eylemler">
-      <button class="btn ${fav.has(id) ? "" : "ana"}" data-yildiz="${id}">${fav.has(id) ? "★ Favorilerden çıkar" : "☆ Favorilere ekle"}</button>
-      ${fav.has(id) ? (telefon
+      <button class="btn b-sik ${sik.has(id) ? "on" : ""}" data-liste="sik" data-uid="${id}">🛒 ${sik.has(id) ? "Sık aldıklarımda ✓" : "Sık aldıklarıma ekle"}</button>
+      <button class="btn b-gozlem ${fav.has(id) ? "on" : ""}" data-liste="fav" data-uid="${id}">★ ${fav.has(id) ? "Gözlemlediklerimde ✓" : "Gözlemle"}</button>
+      ${izleniyor ? (telefon
         ? `<a class="btn" target="_blank" href="https://github.com/${REPO}/delete/main/favoriler/${id}.txt">📵 Telefon bildirimini kapat</a>`
         : `<a class="btn ana" target="_blank" href="https://github.com/${REPO}/new/main?filename=favoriler/${id}.txt&value=${encodeURIComponent(u.ad)}">📱 Telefon bildirimini aç</a>`) : ""}
       <a class="btn" target="_blank" rel="noopener" href="${esc(u.link)}">Gratis'te aç ↗</a>
     </div>
-    ${fav.has(id) ? `<div class="kucuk">${telefon ? "Bu ürün için telefon bildirimi açık." : "Telefon bildirimi için açılan GitHub sayfasında yeşil <b>Commit changes</b> düğmesine basman yeterli."} Uygulama içi bildirim her zaman açık.</div>` : ""}`;
+    ${izleniyor ? `<div class="kucuk">${telefon ? "Bu ürün için telefon bildirimi açık." : "Telefon bildirimi için açılan GitHub sayfasında yeşil <b>Commit changes</b> düğmesine basman yeterli."} Uygulama içi bildirim her zaman açık.</div>` : ""}`;
   document.getElementById("perde").classList.add("acik");
   try {
     const r = await fetch(`data/urunler/${id}.json`, { cache: "no-cache" });
@@ -355,8 +383,8 @@ function hashAc() {
 }
 
 document.addEventListener("click", e => {
-  const y = e.target.closest("[data-yildiz]");
-  if (y) { e.stopPropagation(); yildizla(y.dataset.yildiz); return; }
+  const y = e.target.closest("[data-liste]");
+  if (y) { e.stopPropagation(); isaretle(y.dataset.liste, y.dataset.uid); return; }
   const s = e.target.closest("[data-sekme]");
   if (s) { sekme = s.dataset.sekme; gosterilen = 60; ciz(); return; }
   if (e.target.id === "kapat" || e.target.id === "perde") { kapat(); return; }
