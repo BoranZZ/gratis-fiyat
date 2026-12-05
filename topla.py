@@ -91,19 +91,6 @@ def kategoriyi_topla(yol, bulunan):
     return hatali
 
 
-TR_KATLAMA = str.maketrans("ıİşŞğĞüÜöÖçÇ", "iissgguuoocc")
-
-
-def aciklama_kelimeleri(html):
-    """Ürün açıklamasını aramada kullanılacak benzersiz kelimelere indirger (küçük harf, Türkçe karaktersiz)."""
-    metin = re.sub(r"<[^>]+>", " ", html or "").lower().translate(TR_KATLAMA)
-    kelimeler = []
-    for k in re.findall(r"[a-z0-9]{3,}", metin):
-        if k not in kelimeler:
-            kelimeler.append(k)
-    return " ".join(kelimeler[:150])
-
-
 def kurus(x):
     return round((x or 0) / 100, 2)
 
@@ -154,7 +141,6 @@ def main():
         eski_index = {x["id"]: x for x in json.loads(index_yolu.read_text(encoding="utf-8"))["urunler"]}
 
     liste = []
-    aciklamalar = {}
     degisen = 0
     for uid, u in bulunan.items():
         dosya = URUNLER / f"{uid}.json"
@@ -172,13 +158,7 @@ def main():
         a = analiz_et(h, gun, AYAR["gercek_indirim_esigi"])
         at = u.get("attributes") or {}
         kategoriler = at.get("categories") or []
-        aciklamalar[uid] = aciklama_kelimeleri(at.get("description"))
         resim = (u.get("imageUrls") or [{}])[0].get("fileUrl", "")
-        # Gratis'in kendi aramasında kullandığı anahtar kelimeler ve ürün tipi bilgileri
-        etiketler = []
-        for parca in (at.get("keywords") or []) + kategoriler + [at.get("urunTipi"), at.get("urunTuru")]:
-            if isinstance(parca, str) and parca.strip() and parca.strip() not in etiketler:
-                etiketler.append(parca.strip())
         liste.append({
             "id": uid,
             "ad": at.get("displayName", ""),
@@ -186,7 +166,6 @@ def main():
             "kat": kategoriler[-1] if kategoriler else "",
             "ust": kategoriler[0] if kategoriler else "",
             "link": u.get("shareLink", ""),
-            "etiket": " ".join(etiketler)[:300],
             "resim": resim.replace("_1024x1024", "_300x300") if resim else "",
             "normal": yeni[1], "kart": yeni[2], "gold": yeni[3], "oran": yeni[4],
             "stok": u.get("stockStatus", ""),
@@ -209,8 +188,6 @@ def main():
             "urun_sayisi": len(bulunan), "degisen": degisen, "hatali_sayfa": hatalar}
     index_yolu.write_text(json.dumps({"meta": meta, "urunler": liste}, ensure_ascii=False,
                                      separators=(",", ":")), encoding="utf-8")
-    (VERI / "aciklama.json").write_text(json.dumps(aciklamalar, ensure_ascii=False, separators=(",", ":")),
-                                        encoding="utf-8")
     print(json.dumps(meta, ensure_ascii=False))
 
     bildirimleri_gonder(liste)
