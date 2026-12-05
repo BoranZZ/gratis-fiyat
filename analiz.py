@@ -39,20 +39,20 @@ def gunluk_seri(gecmis, bugun):
     return seri
 
 
-def analiz_et(gecmis, bugun, esik=0.03):
+def analiz_et(gecmis, bugun, esik=0.03, sutun=KART):
     seri = gunluk_seri(gecmis, bugun)
     if not seri:
         return {"durum": "yok"}
     bugunku = seri[-1][1]
-    fiyat = bugunku[KART]
+    fiyat = bugunku[sutun]
     site_orani = bugunku[ORAN] or 0
 
     # Şimdiki fiyatın başladığı gün
     k = len(seri) - 1
-    while k > 0 and seri[k - 1][1][KART] == fiyat:
+    while k > 0 and seri[k - 1][1][sutun] == fiyat:
         k -= 1
     baslangic = seri[k][0]
-    once = [(g, s[KART]) for g, s in seri if g < baslangic]
+    once = [(g, s[sutun]) for g, s in seri if g < baslangic]
     once10 = [f for g, f in once if g >= baslangic - timedelta(days=10)]
     once30 = [f for g, f in once if g >= baslangic - timedelta(days=30)]
     veri_gun = (baslangic - seri[0][0]).days  # fiyattan önce kaç günlük veri var
@@ -133,5 +133,13 @@ def donem_ozeti(gecmis, bugun, gun=60):
     kart, kart_tarih = en_dusuk(gecmis, bugun, gun, KART)
     gold, gold_tarih = en_dusuk(gecmis, bugun, gun, GOLD)
     pencere = [s[KART] for g, s in gunluk_seri(gecmis, bugun) if g > bugun - timedelta(days=gun)]
+    gpencere = [s[GOLD] for g, s in gunluk_seri(gecmis, bugun) if g > bugun - timedelta(days=gun) and s[GOLD]]
     return {"min60": kart, "min60_tarih": kart_tarih, "max60": max(pencere) if pencere else None,
-            "gold_min60": gold, "gold_min60_tarih": gold_tarih}
+            "gold_min60": gold, "gold_min60_tarih": gold_tarih, "gold_max60": max(gpencere) if gpencere else None}
+
+
+def gold_analizi(gecmis, bugun, esik=0.03):
+    """Gold & Platinum fiyatına göre aynı karar; özet alanları 'g_' önekiyle."""
+    a = analiz_et(gecmis, bugun, esik, GOLD)
+    return {"g_durum": a.get("durum"), "g_aciklama": a.get("aciklama", ""), "g_gercek_oran": a.get("gercek_oran", 0),
+            "g_min10": a.get("min10"), "g_min30": a.get("min30")}

@@ -6,7 +6,7 @@ import json
 from datetime import date
 from pathlib import Path
 
-from analiz import analiz_et, donem_ozeti
+from analiz import analiz_et, donem_ozeti, gold_analizi
 
 KOK = Path(__file__).resolve().parent
 AYAR = json.loads((KOK / "config.json").read_text(encoding="utf-8"))
@@ -19,6 +19,7 @@ for x in veri["urunler"]:
         continue
     h = json.loads(dosya.read_text(encoding="utf-8"))["h"]
     x.update(donem_ozeti(h, gun))
+    x.update(gold_analizi(h, gun, AYAR["gercek_indirim_esigi"]))
     if x.get("durum") != "satista_degil":
         a = analiz_et(h, gun, AYAR["gercek_indirim_esigi"])
         x.update({"durum": a["durum"], "aciklama": a.get("aciklama", ""), "gercek_oran": a.get("gercek_oran", 0),

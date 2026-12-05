@@ -19,5 +19,6 @@
   ],
   "istek_arasi_saniye": 1.0,
   "gercek_indirim_esigi": 0.03,
-  "bildirim_esigi": 0.05
+  "bildirim_esigi": 0.05,
+  "takip_fiyati": "gold"
 }

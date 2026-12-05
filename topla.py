@@ -14,7 +14,7 @@ from pathlib import Path
 
 import requests
 
-from analiz import analiz_et, donem_ozeti, _tl
+from analiz import analiz_et, donem_ozeti, gold_analizi, _tl
 
 KOK = Path(__file__).resolve().parent
 VERI = KOK / "data"
@@ -174,6 +174,7 @@ def main():
             "min10": a.get("min10"), "min30": a.get("min30"),
             "veri_gun": a.get("veri_gun", 0),
             **donem_ozeti(h, gun),
+            **gold_analizi(h, gun, AYAR["gercek_indirim_esigi"]),
         })
 
     # Bu çalışmada görünmeyen ama önceden bilinen ürünleri "satışta değil" olarak tut
@@ -198,21 +199,27 @@ def bildirimleri_gonder(liste):
         return
     durum_yolu = VERI / "bildirimler.json"
     gonderilen = json.loads(durum_yolu.read_text(encoding="utf-8")) if durum_yolu.exists() else {}
+    gold = AYAR.get("takip_fiyati", "gold") == "gold"
     for x in liste:
         if x["id"] not in favoriler:
             continue
-        if x["durum"] == "gercek" and x["gercek_oran"] >= AYAR["bildirim_esigi"]:
-            if gonderilen.get(x["id"]) == x["kart"]:
+        durum = x.get("g_durum") if gold else x["durum"]
+        oran = x.get("g_gercek_oran", 0) if gold else x["gercek_oran"]
+        fiyat = x["gold"] if gold else x["kart"]
+        ref = x.get("g_min30") if gold else x["min30"]
+        tur = "Gold & Platinum" if gold else "Gratis Kart"
+        if durum == "gercek" and oran >= AYAR["bildirim_esigi"]:
+            if gonderilen.get(x["id"]) == fiyat:
                 continue
             ntfy_gonder(
                 f"Gerçek indirim: {x['ad'][:80]}",
-                f"{_tl(x['kart'])} TL — indirim öncesi 30 günün en düşüğü {_tl(x['min30'])} TL idi "
-                f"(%{x['gercek_oran'] * 100:.0f} daha ucuz).",
+                f"{tur}: {_tl(fiyat)} TL — indirim öncesi 30 günün en düşüğü {_tl(ref)} TL idi "
+                f"(%{oran * 100:.0f} daha ucuz).",
                 f"{AYAR['site_adresi']}#u={x['id']}",
             )
-            gonderilen[x["id"]] = x["kart"]
+            gonderilen[x["id"]] = fiyat
             print("Bildirim:", x["ad"])
-        elif x["durum"] != "gercek":
+        elif durum != "gercek":
             gonderilen.pop(x["id"], None)
     durum_yolu.write_text(json.dumps(gonderilen, ensure_ascii=False, indent=0), encoding="utf-8")
 

@@ -38,7 +38,10 @@
   .satir { display: flex; justify-content: space-between; gap: 6px; font-size: 12.5px; color: var(--soluk); margin-top: 2px; }
   .satir span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .satir b { color: var(--yazi); font-weight: 600; white-space: nowrap; }
-  .satir.gold b { color: #8a5d00; }
+  .satir b.soluk { color: var(--soluk); font-weight: 500; }
+  .fiyat-etiket { font-size: 11px; color: var(--soluk); margin-top: 4px; text-transform: uppercase; letter-spacing: .03em; }
+  .fiyat-etiket + .fiyat { margin-top: 0; }
+  .f-gold { color: #8a5d00; }
   .satir.dip b { color: var(--yesil); }
   .urun > div { min-width: 0; flex: 1; }
   .rozet { display: inline-block; font-size: 11.5px; padding: 2px 7px; border-radius: 999px; margin-top: 4px; }
@@ -83,6 +86,10 @@
   <div class="araclar">
     <input id="ara" type="search" placeholder="Ürün veya marka ara…" autocomplete="off">
     <select id="kategori"><option value="">Tüm kategoriler</option></select>
+    <select id="tur" title="Kararlar ve en düşük fiyat hangi fiyata göre hesaplansın">
+      <option value="gold">Fiyatım: Gold & Platinum</option>
+      <option value="kart">Fiyatım: Gratis Kart</option>
+    </select>
   </div>
   <div class="sekmeler" id="sekmeler"></div>
   <div class="liste" id="liste"></div>
@@ -103,6 +110,18 @@ const DURUM = {
   satista_degil: ["Satışta değil", "r-satista_degil"],
 };
 let URUNLER = [], META = {}, sekme = "tumu", gosterilen = 60, telefonFav = new Set();
+let tur = (() => { try { return localStorage.getItem("tur") || "gold"; } catch { return "gold"; } })();
+// Seçili fiyat türüne göre ürünün görünümü (Gold & Platinum veya Gratis Kart)
+function V(u) {
+  if (tur === "gold" && u.gold) return {
+    fiyat: u.gold, ad: "Gold & Platinum", diger: u.kart, digerAd: "Gratis Kart",
+    durum: u.g_durum || u.durum, aciklama: u.g_aciklama || u.aciklama, gercek_oran: u.g_gercek_oran || 0,
+    min30: u.g_min30, min60: u.gold_min60, max60: u.gold_max60, min60_tarih: u.gold_min60_tarih,
+  };
+  return { fiyat: u.kart, ad: "Gratis Kart", diger: u.gold, digerAd: "Gold & Platinum",
+    durum: u.durum, aciklama: u.aciklama, gercek_oran: u.gercek_oran, min30: u.min30,
+    min60: u.min60, max60: u.max60, min60_tarih: u.min60_tarih };
+}
 
 function favoriler() {
   try { return new Set(JSON.parse(localStorage.getItem("fav") || "[]")); } catch { return new Set(); }
@@ -156,8 +175,8 @@ function filtrele() {
   return URUNLER.filter(u => {
     if (kat && u.ust !== kat) return false;
     if (!eslesir(u, q)) return false;
-    if (sekme === "gercek") return u.durum === "gercek";
-    if (sekme === "sisirilmis") return u.durum === "sisirilmis";
+    if (sekme === "gercek") return V(u).durum === "gercek";
+    if (sekme === "sisirilmis") return V(u).durum === "sisirilmis";
     if (sekme === "fav") return fav.has(u.id);
     return true;
   });
@@ -166,10 +185,10 @@ function filtrele() {
 function ciz() {
   const fav = favoriler();
   // Uygulama içi bildirim: favorilerden gerçek indirimde olanlar
-  const firsat = URUNLER.filter(u => fav.has(u.id) && u.durum === "gercek");
+  const firsat = URUNLER.filter(u => fav.has(u.id) && V(u).durum === "gercek");
   document.getElementById("favUyari").innerHTML = firsat.length
     ? `<div class="uyari"><b>🔔 Favorilerinden ${firsat.length} ürün gerçek indirimde:</b> ` +
-      firsat.map(u => `<a data-id="${u.id}">${esc(u.ad)}</a> (%${Math.round(u.gercek_oran * 100)})`).join(", ") + `</div>`
+      firsat.map(u => `<a data-id="${u.id}">${esc(u.ad)}</a> (%${Math.round(V(u).gercek_oran * 100)})`).join(", ") + `</div>`
     : "";
 
   const base = URUNLER.filter(u => {
@@ -177,14 +196,14 @@ function ciz() {
     const q = kucult(document.getElementById("ara").value.trim());
     return (!kat || u.ust === kat) && eslesir(u, q);
   });
-  const say = { tumu: base.length, gercek: base.filter(u => u.durum === "gercek").length,
-    sisirilmis: base.filter(u => u.durum === "sisirilmis").length, fav: base.filter(u => fav.has(u.id)).length };
+  const say = { tumu: base.length, gercek: base.filter(u => V(u).durum === "gercek").length,
+    sisirilmis: base.filter(u => V(u).durum === "sisirilmis").length, fav: base.filter(u => fav.has(u.id)).length };
   const ad = { tumu: "Tümü", gercek: "Gerçek indirim", sisirilmis: "Şişirilmiş indirim", fav: "★ Favorilerim" };
   document.getElementById("sekmeler").innerHTML = Object.keys(ad).map(k =>
     `<button class="sekme ${k === sekme ? "aktif" : ""}" data-sekme="${k}">${ad[k]}<span class="say">${say[k].toLocaleString("tr-TR")}</span></button>`).join("");
 
   let liste = filtrele();
-  if (sekme === "gercek") liste.sort((a, b) => b.gercek_oran - a.gercek_oran);
+  if (sekme === "gercek") liste.sort((a, b) => V(b).gercek_oran - V(a).gercek_oran);
   else if (sekme === "sisirilmis") liste.sort((a, b) => (b.oran || 0) - (a.oran || 0));
   const parca = liste.slice(0, gosterilen);
   document.getElementById("liste").innerHTML = parca.length ? parca.map(u => kartHtml(u, fav)).join("")
@@ -193,16 +212,17 @@ function ciz() {
 }
 
 function kartHtml(u, fav) {
-  const [d, sinif] = DURUM[u.durum] || DURUM.normal;
-  const ek = u.durum === "gercek" ? ` %${Math.round(u.gercek_oran * 100)}` : (u.durum === "sisirilmis" && u.oran ? ` (site: %${u.oran})` : "");
-  const ustu = u.normal > u.kart ? `<s>${tl(u.normal)}</s>` : "";
+  const v = V(u);
+  const [d, sinif] = DURUM[v.durum] || DURUM.normal;
+  const ek = v.durum === "gercek" ? ` %${Math.round(v.gercek_oran * 100)}` : (v.durum === "sisirilmis" && u.oran ? ` (site: %${u.oran})` : "");
   return `<div class="urun" data-id="${u.id}">
     <img loading="lazy" src="${esc(u.resim)}" alt="">
     <div>
       <div class="marka">${esc(u.marka)}</div>
       <div class="ad">${esc(u.ad)}</div>
-      <div class="fiyat">${tl(u.kart)}${ustu}</div>
-      ${u.gold ? `<div class="satir gold"><span>Gold & Platinum</span><b>${tl(u.gold)}</b></div>` : ""}
+      <div class="fiyat-etiket">${v.ad}</div>
+      <div class="fiyat ${tur === "gold" && u.gold ? "f-gold" : ""}">${tl(v.fiyat)}</div>
+      ${v.diger ? `<div class="satir"><span>${v.digerAd}</span><b class="soluk">${tl(v.diger)}</b></div>` : ""}
       ${donemSatiri(u)}
       <span class="rozet ${sinif}">${d}${ek}</span>
     </div>
@@ -212,13 +232,15 @@ function kartHtml(u, fav) {
 
 // Son 2 ayın (veya takip daha kısaysa takip süresinin) en düşük Gratis Kart fiyatı
 function donemSatiri(u) {
-  if (u.min60 == null) return "";
+  const v = V(u);
+  if (v.min60 == null) return "";
   const gun = Math.min(60, (u.veri_gun || 0) + 1);
   const etiket = gun >= 60 ? "2 ay en düşük" : "En düşük";
-  const tarih = u.min60_tarih ? new Date(u.min60_tarih + "T12:00:00").toLocaleDateString("tr-TR", { day: "2-digit", month: "2-digit" }) : "";
-  const dipte = u.kart <= u.min60 && u.max60 > u.min60;
-  const ipucu = [gun < 60 ? `Takip ${gun} gündür sürüyor; 60 güne kadar takip süresinin en düşüğü gösterilir` : "Son 60 günün en düşük Gratis Kart fiyatı", tarih && `${tarih} tarihinde`, u.gold_min60 != null && `Gold & Platinum en düşük: ${tl(u.gold_min60)}`].filter(Boolean).join(" · ");
-  return `<div class="satir ${dipte ? "dip" : ""}" title="${esc(ipucu)}"><span>${etiket}</span><b>${dipte ? "✓ " : ""}${tl(u.min60)}</b></div>`;
+  const tarih = v.min60_tarih ? new Date(v.min60_tarih + "T12:00:00").toLocaleDateString("tr-TR", { day: "2-digit", month: "2-digit" }) : "";
+  const dipte = v.fiyat <= v.min60 && v.max60 > v.min60;
+  const ipucu = [gun < 60 ? `Takip ${gun} gündür sürüyor; 60 güne kadar takip süresinin en düşüğü gösterilir` : "Son 60 günün en düşük fiyatı",
+    `${v.ad} fiyatına göre`, tarih && `${tarih} tarihinde`].filter(Boolean).join(" · ");
+  return `<div class="satir ${dipte ? "dip" : ""}" title="${esc(ipucu)}"><span>${etiket}</span><b>${dipte ? "✓ " : ""}${tl(v.min60)}</b></div>`;
 }
 
 function yildizla(id) {
@@ -236,7 +258,8 @@ async function detayAc(id) {
   if (!u) return;
   history.replaceState(null, "", "#u=" + id);
   const fav = favoriler();
-  const [d, sinif] = DURUM[u.durum] || DURUM.normal;
+  const v = V(u);
+  const [d, sinif] = DURUM[v.durum] || DURUM.normal;
   const telefon = telefonFav.has(id);
   const el = document.getElementById("detay");
   el.innerHTML = `<button class="kapat" id="kapat" aria-label="Kapat">×</button>
@@ -248,13 +271,13 @@ async function detayAc(id) {
         <span>Kartsız<b>${tl(u.normal)}</b></span>
         <span>Gold & Platinum<b>${tl(u.gold)}</b></span>
         ${u.oran ? `<span>Sitenin dediği indirim<b>%${u.oran}</b></span>` : ""}
-        ${u.min60 != null ? `<span>${(u.veri_gun || 0) + 1 >= 60 ? "2 ayın en düşüğü" : "Takipteki en düşük"}<b>${tl(u.min60)}</b></span>` : ""}
-        ${u.gold_min60 != null ? `<span>Gold & Platinum en düşük<b>${tl(u.gold_min60)}</b></span>` : ""}
+        ${u.gold_min60 != null ? `<span>Gold & Platinum en düşük${(u.veri_gun || 0) + 1 >= 60 ? " (2 ay)" : ""}<b>${tl(u.gold_min60)}</b></span>` : ""}
+        ${u.min60 != null ? `<span>Gratis Kart en düşük${(u.veri_gun || 0) + 1 >= 60 ? " (2 ay)" : ""}<b>${tl(u.min60)}</b></span>` : ""}
       </div></div></div>
-    <div class="karar ${sinif}"><b>${d}.</b> ${esc(u.aciklama.replace(/^[^:]+:\s*/, ""))}</div>
+    <div class="karar ${sinif}"><b>${d} (${v.ad} fiyatına göre).</b> ${esc((v.aciklama || "").replace(/^[^:]+:\s*/, ""))}</div>
     <div class="aralik">${[30, 60, 90, 365].map(g => `<button data-aralik="${g}" class="${g === aralikGun ? "aktif" : ""}">${g === 365 ? "1 yıl" : g + " gün"}</button>`).join("")}</div>
     <div id="grafik">Grafik yükleniyor…</div>
-    <div class="lejant"><span><i style="background:#5b2a86"></i>Gratis Kart fiyatı</span><span><i style="background:#b6afc0"></i>Kartsız fiyat</span><span><i style="background:#c98a00"></i>Gold & Platinum fiyatı</span><span><i style="border-top:2px dashed #1f7a4d;height:0"></i>İndirim öncesi 30 günün en düşüğü</span></div>
+    <div class="lejant"><span><i style="background:#5b2a86"></i>Gratis Kart fiyatı</span><span><i style="background:#b6afc0"></i>Kartsız fiyat</span><span><i style="background:#c98a00"></i>Gold & Platinum fiyatı</span><span><i style="border-top:2px dashed #1f7a4d;height:0"></i>İndirim öncesi 30 günün en düşüğü (${tur === "gold" ? "Gold & Platinum" : "Gratis Kart"})</span></div>
     <div class="eylemler">
       <button class="btn ${fav.has(id) ? "" : "ana"}" data-yildiz="${id}">${fav.has(id) ? "★ Favorilerden çıkar" : "☆ Favorilere ekle"}</button>
       ${fav.has(id) ? (telefon
@@ -285,7 +308,8 @@ function grafikCiz(h, u) {
   if (!noktalar.length) { document.getElementById("grafik").textContent = "Bu aralıkta veri yok."; return; }
   const W = Math.max(330, Math.min(720, document.getElementById("grafik").clientWidth || 720)), H = W < 500 ? 240 : 260, sol = 52, sag = 10, ust = 14, alt = 30;
   const t0 = Math.min(bas.getTime(), noktalar[0].t.getTime()), t1 = son.getTime();
-  const degerler = noktalar.flatMap(n => [n.kart, n.normal, n.gold].filter(v => v > 0)).concat(u.min30 ?? []);
+  const ref = V(u).min30;
+  const degerler = noktalar.flatMap(n => [n.kart, n.normal, n.gold].filter(v => v > 0)).concat(ref ?? []);
   let lo = Math.min(...degerler), hi = Math.max(...degerler);
   if (hi === lo) { hi += 1; lo = Math.max(0, lo - 1); }
   const pad = (hi - lo) * 0.12; lo = Math.max(0, lo - pad); hi += pad;
@@ -304,10 +328,11 @@ function grafikCiz(h, u) {
   let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Fiyat geçmişi">`;
   ticks.forEach(v => { svg += `<line x1="${sol}" x2="${W - sag}" y1="${y(v)}" y2="${y(v)}" stroke="#eceaf0"/><text x="${sol - 6}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="#6b6575">${v.toLocaleString("tr-TR", { maximumFractionDigits: v < 100 ? 1 : 0 })}</text>`; });
   xt.forEach((t, k) => { svg += `<text x="${x(t.getTime())}" y="${H - 8}" text-anchor="${k === 0 ? "start" : k === xt.length - 1 ? "end" : "middle"}" font-size="11" fill="#6b6575">${fmt(t)}</text>`; });
-  if (u.min30 != null && u.durum !== "yeni") svg += `<line x1="${sol}" x2="${W - sag}" y1="${y(u.min30)}" y2="${y(u.min30)}" stroke="#1f7a4d" stroke-dasharray="5 4"/>`;
+  if (ref != null && V(u).durum !== "yeni") svg += `<line x1="${sol}" x2="${W - sag}" y1="${y(ref)}" y2="${y(ref)}" stroke="#1f7a4d" stroke-dasharray="5 4"/>`;
   svg += `<path d="${yol("normal")}" fill="none" stroke="#b6afc0" stroke-width="2"/>`;
-  if (noktalar.some(n => n.gold > 0)) svg += `<path d="${yol("gold")}" fill="none" stroke="#c98a00" stroke-width="2"/>`;
-  svg += `<path d="${yol("kart")}" fill="none" stroke="#5b2a86" stroke-width="2.5"/>`;
+  const anaGold = tur === "gold";
+  if (noktalar.some(n => n.gold > 0)) svg += `<path d="${yol("gold")}" fill="none" stroke="#c98a00" stroke-width="${anaGold ? 2.8 : 2}"/>`;
+  svg += `<path d="${yol("kart")}" fill="none" stroke="#5b2a86" stroke-width="${anaGold ? 2 : 2.8}"/>`;
   noktalar.forEach(n => { svg += `<circle cx="${x(n.t.getTime())}" cy="${y(n.kart)}" r="7" fill="transparent"><title>${fmt(n.t)}: Gratis Kart ${tl(n.kart)} · kartsız ${tl(n.normal)} · Gold & Platinum ${tl(n.gold)}</title></circle>`; });
   const sonN = noktalar[noktalar.length - 1];
   svg += `<circle cx="${x(sonN.t.getTime())}" cy="${y(sonN.kart)}" r="4" fill="#5b2a86"/>`;
@@ -340,6 +365,8 @@ document.addEventListener("click", e => {
 });
 document.getElementById("ara").addEventListener("input", () => { gosterilen = 60; ciz(); });
 document.getElementById("kategori").addEventListener("change", () => { gosterilen = 60; ciz(); });
+document.getElementById("tur").value = tur;
+document.getElementById("tur").addEventListener("change", e => { tur = e.target.value; try { localStorage.setItem("tur", tur); } catch {} ciz(); });
 document.getElementById("daha").addEventListener("click", () => { gosterilen += 60; ciz(); });
 window.addEventListener("hashchange", hashAc);
 document.addEventListener("keydown", e => { if (e.key === "Escape") kapat(); });
