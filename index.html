@@ -150,7 +150,7 @@
 const REPO = "BoranZZ/gratis-fiyat";
 // Uygulama sürümü: her yayında surum.txt ile birlikte artırılır. Ana ekran uygulaması eski sürümde
 // kalırsa üstte "Güncelle" düğmesi çıkar; listeler (bu cihazdaki kayıtlar) güncellemede silinmez.
-const SURUM = "2026-12-06.1";
+const SURUM = "2026-12-06.2";
 const DURUM = {
   gercek: ["Gerçek indirim", "r-gercek"],
   sisirilmis: ["Şişirilmiş indirim", "r-sisirilmis"],
@@ -399,7 +399,8 @@ function grafikCiz(h, u) {
   }
   if (!noktalar.length) { document.getElementById("grafik").textContent = "Bu aralıkta veri yok."; return; }
   const W = Math.max(330, Math.min(720, document.getElementById("grafik").clientWidth || 720)), H = W < 500 ? 240 : 260, sol = 52, sag = 10, ust = 14, alt = 30;
-  const t0 = Math.min(bas.getTime(), noktalar[0].t.getTime()), t1 = son.getTime();
+  // Takip seçilen süreden kısaysa grafik ilk veri gününden başlar; çizgiler sağa sıkışmaz
+  const t0 = noktalar[0].t.getTime(), t1 = son.getTime();
   const ref = V(u).min30;
   const degerler = noktalar.flatMap(n => [n.kart, n.normal, n.gold].filter(v => v > 0)).concat(ref ?? []);
   let lo = Math.min(...degerler), hi = Math.max(...degerler);
@@ -415,11 +416,12 @@ function grafikCiz(h, u) {
   const adim = (hi - lo) / 4;
   const ticks = [0, 1, 2, 3, 4].map(k => lo + adim * k);
   const fmt = d => d.toLocaleDateString("tr-TR", { day: "2-digit", month: "2-digit" });
-  // Tarih etiketleri: ilk, orta ve son gün; aynı güne denk gelen ya da birbirine çok yakın olanlar atlanır
+  // Tarih etiketleri grafiğin başı, ortası ve sonu (bugün) için; birbirine çok yakın olanlar atlanır, bugün her zaman kalır
   const xt = [];
-  for (const t of [noktalar[0].t, noktalar[Math.floor(noktalar.length / 2)].t, noktalar[noktalar.length - 1].t]) {
+  for (const t of [t1, (t0 + t1) / 2, t0].map(v => new Date(v))) {
     if (xt.every(o => Math.abs(x(o.getTime()) - x(t.getTime())) > 70)) xt.push(t);
   }
+  xt.reverse();
   const minNokta = noktalar.reduce((a, n) => n.kart < a.kart ? n : a);
   let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Fiyat geçmişi">`;
   ticks.forEach(v => { svg += `<line x1="${sol}" x2="${W - sag}" y1="${y(v)}" y2="${y(v)}" stroke="#eceaf0"/><text x="${sol - 6}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="#6b6575">${v.toLocaleString("tr-TR", { maximumFractionDigits: v < 100 ? 1 : 0 })}</text>`; });
