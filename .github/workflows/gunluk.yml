@@ -1,15 +1,13 @@
 name: Günlük fiyat toplama
 
-# Her gün 09:17 (İstanbul) = 06:17 UTC. GitHub zamanlanmış işleri bazen atladığı için
-# 10:07, 11:07 ve 12:07'de (İstanbul) yedek denemeler var; o gün veri toplandıysa hemen biterler.
-# (Tam saat başları GitHub'da en yoğun anlar olduğu için birkaç dakika sonrası seçildi.)
+# Asıl toplama her gün 09:17 (İstanbul) = 06:17 UTC. GitHub zamanlanmış işleri sık sık atladığı için
+# 10:07'den 22:07'ye kadar her saat başından 7 dakika sonra yedek deneme var. O gün veri toplandıysa
+# yedekler birkaç saniyede biter; toplanmadıysa ilk tetiklenen yedek toplamayı yapar.
 # Actions sekmesinden "Run workflow" ile elle de çalışır.
 on:
   schedule:
     - cron: "17 6 * * *"
-    - cron: "7 7 * * *"
-    - cron: "7 8 * * *"
-    - cron: "7 9 * * *"
+    - cron: "7 7-19 * * *"
   workflow_dispatch:
 
 permissions:
