@@ -6,7 +6,7 @@ name: Günlük fiyat toplama
 # Actions sekmesinden "Run workflow" ile elle de çalışır.
 on:
   schedule:
-    - cron: "17 6 * * *"
+    - cron: "19 6 * * *"
     - cron: "7 7-19 * * *"
   workflow_dispatch:
 
