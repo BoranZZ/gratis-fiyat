@@ -92,6 +92,12 @@
   .btn { border: 1px solid var(--cizgi); background: #fff; border-radius: 8px; padding: 9px 13px; font-size: 14px; cursor: pointer; text-decoration: none; color: var(--yazi); }
   .btn.ana { background: var(--mor); color: #fff; border-color: var(--mor); }
   .kucuk { font-size: 12.5px; color: var(--soluk); margin-top: 8px; }
+  .gun-bilgi { background: var(--gri-a); border-radius: 8px; padding: 8px 10px; margin-top: 4px; font-size: 13px; min-height: 52px; }
+  .gb-tarih { color: var(--soluk); font-size: 12.5px; }
+  .gb-degisti { background: #e8defa; color: var(--mor); border-radius: 999px; padding: 1px 7px; font-size: 11.5px; margin-left: 4px; }
+  .gb-fiyatlar { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 3px; }
+  .gb-fiyatlar span { color: var(--soluk); white-space: nowrap; }
+  .gb-gold b { color: #8a5d00; } .gb-kart b { color: var(--mor); } .gb-normal b { color: var(--yazi); }
   header { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
   .ust-dugmeler { display: flex; gap: 6px; flex-wrap: wrap; }
   .ust-dugmeler button { background: rgba(255,255,255,.14); color: #fff; border: 1px solid rgba(255,255,255,.35); border-radius: 8px; padding: 7px 11px; font-size: 13.5px; cursor: pointer; }
@@ -150,7 +156,7 @@
 const REPO = "BoranZZ/gratis-fiyat";
 // Uygulama sürümü: her yayında surum.txt ile birlikte artırılır. Ana ekran uygulaması eski sürümde
 // kalırsa üstte "Güncelle" düğmesi çıkar; listeler (bu cihazdaki kayıtlar) güncellemede silinmez.
-const SURUM = "2026-12-06.2";
+const SURUM = "2026-12-07.1";
 const DURUM = {
   gercek: ["Gerçek indirim", "r-gercek"],
   sisirilmis: ["Şişirilmiş indirim", "r-sisirilmis"],
@@ -431,15 +437,62 @@ function grafikCiz(h, u) {
   const anaGold = tur === "gold";
   if (noktalar.some(n => n.gold > 0)) svg += `<path d="${yol("gold")}" fill="none" stroke="#c98a00" stroke-width="${anaGold ? 2.8 : 2}"/>`;
   svg += `<path d="${yol("kart")}" fill="none" stroke="#5b2a86" stroke-width="${anaGold ? 2 : 2.8}"/>`;
-  noktalar.forEach(n => { svg += `<circle cx="${x(n.t.getTime())}" cy="${y(n.kart)}" r="7" fill="transparent"><title>${fmt(n.t)}: Gratis Kart ${tl(n.kart)} · kartsız ${tl(n.normal)} · Gold & Platinum ${tl(n.gold)}</title></circle>`; });
   const sonN = noktalar[noktalar.length - 1];
   svg += `<circle cx="${x(sonN.t.getTime())}" cy="${y(sonN.kart)}" r="4" fill="#5b2a86"/>`;
   svg += `<text x="${x(sonN.t.getTime()) - 6}" y="${y(sonN.kart) - 9}" text-anchor="end" font-size="12" font-weight="600" fill="#1d1a22">Bugün ${tl(sonN.kart)}</text>`;
   if (sonN.gold > 0) svg += `<circle cx="${x(sonN.t.getTime())}" cy="${y(sonN.gold)}" r="3.5" fill="#c98a00"/><text x="${x(sonN.t.getTime()) - 6}" y="${y(sonN.gold) + 16}" text-anchor="end" font-size="11.5" fill="#8a5d00">Gold & Platinum ${tl(sonN.gold)}</text>`;
   if (minNokta.kart < sonN.kart) svg += `<text x="${x(minNokta.t.getTime())}" y="${y(minNokta.kart) + 18}" text-anchor="middle" font-size="11.5" fill="#1d1a22">En düşük ${tl(minNokta.kart)}</text>`;
+  // Gezinme imleci: dikey çizgi ve her fiyat için bir nokta (başta gizli)
+  svg += `<g id="imlec" style="display:none;pointer-events:none">
+    <line id="imCizgi" y1="${ust}" y2="${H - alt}" stroke="#1d1a22" stroke-opacity=".35" stroke-dasharray="3 3"/>
+    <circle id="imNormal" r="3.5" fill="#b6afc0"/><circle id="imGold" r="4.5" fill="#c98a00" stroke="#fff" stroke-width="1.5"/>
+    <circle id="imKart" r="4.5" fill="#5b2a86" stroke="#fff" stroke-width="1.5"/></g>`;
+  svg += `<rect x="${sol}" y="${ust}" width="${W - sol - sag}" height="${H - ust - alt}" fill="transparent" id="imAlan" style="cursor:crosshair;touch-action:pan-y"/>`;
   svg += `</svg>`;
-  document.getElementById("grafik").innerHTML = svg +
+  document.getElementById("grafik").innerHTML = svg + `<div class="gun-bilgi" id="gunBilgi"></div>` +
     (noktalar.length < 3 ? `<div class="kucuk">Takip yeni başladı; grafik her gün bir nokta uzayacak.</div>` : "");
+
+  // Grafikte gezinince en yakın günün fiyatları altta yazar; gezinme bitince bugüne döner
+  const gold = tur === "gold";
+  const gunYaz = (n, secili) => {
+    const onceki = noktalar[noktalar.indexOf(n) - 1];
+    const degisti = onceki && (onceki.kart !== n.kart || onceki.gold !== n.gold || onceki.normal !== n.normal);
+    const tarih = n.t.toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric", weekday: "short" });
+    const parca = [
+      n.gold > 0 && `<span class="gb-gold">Gold & Platinum <b>${tl(n.gold)}</b></span>`,
+      `<span class="gb-kart">Gratis Kart <b>${tl(n.kart)}</b></span>`,
+      `<span class="gb-normal">Kartsız <b>${tl(n.normal)}</b></span>`,
+    ].filter(Boolean);
+    if (!gold) parca.unshift(parca.splice(1, 1)[0]);
+    document.getElementById("gunBilgi").innerHTML =
+      `<div class="gb-tarih">${secili ? "" : "Bugün · "}${tarih}${degisti ? ` <span class="gb-degisti">fiyat değişti</span>` : ""}</div><div class="gb-fiyatlar">${parca.join("")}</div>`;
+  };
+  gunYaz(noktalar[noktalar.length - 1], false);
+  const svgEl = document.querySelector("#grafik svg");
+  const imlec = svgEl.getElementById("imlec");
+  const goster = e => {
+    const r = svgEl.getBoundingClientRect();
+    const cx = (e.clientX - r.left) * (W / r.width);
+    let en = noktalar[0], fark = Infinity;
+    for (const n of noktalar) { const f = Math.abs(x(n.t.getTime()) - cx); if (f < fark) { fark = f; en = n; } }
+    const px = x(en.t.getTime());
+    imlec.style.display = "";
+    svgEl.getElementById("imCizgi").setAttribute("x1", px); svgEl.getElementById("imCizgi").setAttribute("x2", px);
+    for (const [id, v] of [["imKart", en.kart], ["imGold", en.gold], ["imNormal", en.normal]]) {
+      const c = svgEl.getElementById(id); c.style.display = v > 0 ? "" : "none";
+      if (v > 0) { c.setAttribute("cx", px); c.setAttribute("cy", y(v)); }
+    }
+    gunYaz(en, true);
+  };
+  const gizle = () => { imlec.style.display = "none"; gunYaz(noktalar[noktalar.length - 1], false); };
+  // Fare ve dokunma aynı yoldan: dokununca seçilen gün birkaç saniye kalır, farede alandan çıkınca bugüne döner
+  const alan = svgEl.getElementById("imAlan");
+  let gizleZamani = null;
+  const isle = e => { clearTimeout(gizleZamani); goster(e); };
+  alan.addEventListener("pointerdown", isle);
+  alan.addEventListener("pointermove", isle);
+  alan.addEventListener("pointerleave", e => { if (e.pointerType === "mouse") gizle(); });
+  alan.addEventListener("pointerup", e => { if (e.pointerType !== "mouse") gizleZamani = setTimeout(gizle, 4000); });
   document.querySelectorAll("[data-aralik]").forEach(b => b.onclick = () => { aralikGun = +b.dataset.aralik; detayAc(u.id); });
 }
 
