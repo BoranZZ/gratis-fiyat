@@ -119,11 +119,16 @@ def main():
     gun_s = gun.isoformat()
     URUNLER.mkdir(parents=True, exist_ok=True)
 
-    # Zamanlanmış yedek denemeler: bugünün verisi zaten varsa tekrar toplama
+    # Zamanlanmış denemeler: son toplama 8 saatten yeniyse atla. Böylece günde 2-3 toplama olur
+    # ve gün içindeki fiyat değişiklikleri (ör. biten kampanyalar) aynı gün yakalanır.
     if os.environ.get("GITHUB_EVENT_NAME") == "schedule" and (VERI / "index.json").exists():
         meta = json.loads((VERI / "index.json").read_text(encoding="utf-8")).get("meta", {})
-        if meta.get("tarih") == gun_s and meta.get("urun_sayisi", 0) >= 1000:
-            print(f"{gun_s} verisi zaten toplanmış; bu deneme atlandı.")
+        try:
+            son = datetime.fromisoformat(meta.get("saat", ""))
+        except ValueError:
+            son = None
+        if son and datetime.now(timezone.utc) - son < timedelta(hours=8) and meta.get("urun_sayisi", 0) >= 1000:
+            print(f"Son toplama {son:%Y-%m-%d %H:%M} UTC; 8 saat dolmadığı için bu deneme atlandı.")
             return
 
     bulunan = {}
